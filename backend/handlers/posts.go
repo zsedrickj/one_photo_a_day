@@ -7,92 +7,118 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"backend/config"
 	"backend/database"
+	"backend/jobs"
 	"backend/models"
-	"backend/pipeline"
+
+	"backend/workers"
+
+	"github.com/gin-gonic/gin"
 )
 
 // POST /api/posts
 func CreatePost(cfg *config.Config) gin.HandlerFunc {
-    return func(c *gin.Context) {
-        userID := c.GetInt("user_id")
-        username := c.GetString("username")
+	return func(c *gin.Context) {
+		userID := c.GetInt("user_id")
+		username := c.GetString("username")
 
-        // Enforce 1 post per calendar day (PHT = UTC+8)
-        loc, _ := time.LoadLocation("Asia/Manila")
-        now := time.Now().In(loc)
-        startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-        endOfDay := startOfDay.Add(24 * time.Hour)
+		// Enforce 1 post per day (PHT)
+		loc, _ := time.LoadLocation("Asia/Manila")
+		now := time.Now().In(loc)
+		startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+		endOfDay := startOfDay.Add(24 * time.Hour)
 
-        var todayCount int
-        database.DB.QueryRow(
-            `SELECT COUNT(*) FROM posts WHERE user_id = $1 AND created_at >= $2 AND created_at < $3`,
-            userID, startOfDay.UTC(), endOfDay.UTC(),
-        ).Scan(&todayCount)
+		var todayCount int
+		_ = database.DB.QueryRow(
+			`SELECT COUNT(*) FROM posts WHERE user_id = $1 AND created_at >= $2 AND created_at < $3`,
+			userID, startOfDay.UTC(), endOfDay.UTC(),
+		).Scan(&todayCount)
 
-        if todayCount >= 1 {
-            c.JSON(http.StatusTooManyRequests, gin.H{"error": "you can only post once per day"})
-            return
-        }
+		if todayCount >= 1 {
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error": "you can only post once per day",
+			})
+			return
+		}
 
-        // Parse form
-        title := c.PostForm("title")
-        if len(strings.Fields(title)) > 50 {
-            c.JSON(http.StatusBadRequest, gin.H{"error": "title cannot exceed 50 words"})
-            return
-        }
+		// Form fields
+		title := c.PostForm("title")
+		if len(strings.Fields(title)) > 50 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "title cannot exceed 50 words",
+			})
+			return
+		}
 
-        isPublic := true
-        if c.PostForm("is_public") == "false" {
-            isPublic = false
-        }
+		isPublic := c.PostForm("is_public") != "false"
 
-        // Save and process the image
-        file, err := c.FormFile("image")
-        if err != nil {
-            c.JSON(http.StatusBadRequest, gin.H{"error": "image is required"})
-            return
-        }
+		// Image upload (SAVE ONLY, NO PROCESSING HERE)
+		file, err := c.FormFile("image")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "image is required",
+			})
+			return
+		}
 
-        tmpPath := filepath.Join(cfg.UploadDir, "tmp_"+file.Filename)
-        if err := c.SaveUploadedFile(file, tmpPath); err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save image"})
-            return
-        }
+		// Save raw image
+		tmpPath := filepath.Join(cfg.UploadDir, "tmp_"+file.Filename)
 
-        outputFilename := username + "_" + strconv.FormatInt(time.Now().UnixMilli(), 10)
-        imageURL, err := pipeline.ProcessImage(tmpPath, cfg.UploadDir, outputFilename)
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "image processing failed: " + err.Error()})
-            return
-        }
+		if err := c.SaveUploadedFile(file, tmpPath); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "failed to save image",
+			})
+			return
+		}
 
-        // Enforce max 7 posts — delete oldest if needed
-        database.DB.Exec(
-            `DELETE FROM posts WHERE id IN (
-                SELECT id FROM posts WHERE user_id = $1 ORDER BY created_at ASC
-                LIMIT GREATEST(0, (SELECT COUNT(*) FROM posts WHERE user_id = $1) - 6)
-            )`, userID,
-        )
+		// Create output filename (for worker later)
+		outputFilename := username + "_" + strconv.FormatInt(time.Now().UnixMilli(), 10)
 
-        var post models.Post
-        err = database.DB.QueryRowx(
-            `INSERT INTO posts (user_id, image_url, title, is_public)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, user_id, image_url, title, is_public, likes_count, dislikes_count, created_at`,
-            userID, imageURL, title, isPublic,
-        ).StructScan(&post)
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save post"})
-            return
-        }
+		// FAST DB INSERT (NO IMAGE PROCESSING)
+		var postID int
+		err = database.DB.QueryRow(`
+			INSERT INTO posts (user_id, image_url, title, is_public)
+			VALUES ($1, $2, $3, $4)
+			RETURNING id
+		`, userID, "", title, isPublic).Scan(&postID)
 
-        c.JSON(http.StatusCreated, post)
-    }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
+
+		// PUSH TO BACKGROUND WORKER (ASYNC PROCESSING)
+		workers.ImageQueue <- jobs.ImageJob{
+			TmpPath: tmpPath,
+			Output:  outputFilename,
+			PostID:  postID,
+			UserID:  userID,
+		}
+
+		// Keep max 7 posts (optional: pwede rin i-move sa worker later)
+		_, _ = database.DB.Exec(`
+			DELETE FROM posts WHERE id IN (
+				SELECT id FROM posts
+				WHERE user_id = $1
+				ORDER BY created_at ASC
+				LIMIT GREATEST(
+					0,
+					(SELECT COUNT(*) FROM posts WHERE user_id = $1) - 6
+				)
+			)
+		`, userID)
+
+		// FAST RESPONSE ⚡
+		c.JSON(http.StatusCreated, gin.H{
+			"message": "post created successfully (processing image in background)",
+			"post_id": postID,
+			"status":  "processing",
+		})
+	}
 }
-
 // POST /api/posts/:id/react
 // Body: { "is_like": true } or { "is_like": false }
 func ReactToPost() gin.HandlerFunc {
