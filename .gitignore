@@ -1,0 +1,66 @@
+# =========================
+# Go build outputs
+# =========================
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+/bin/
+/dist/
+/build/
+
+# compiled binary
+*.out
+
+# =========================
+# Go modules
+# =========================
+vendor/
+
+# =========================
+# Environment files
+# =========================
+.env
+.env.local
+.env.*.local
+
+# =========================
+# Logs
+# =========================
+*.log
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# IDE / Editor
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+# Database files (if local sqlite used)
+# =========================
+*.db
+*.sqlite
+*.sqlite3
+
+# =========================
+# Node / Frontend (if Svelte or frontend exists)
+# =========================
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/dist/
+
+# =========================
+# Misc
+# =========================
+tmp/
