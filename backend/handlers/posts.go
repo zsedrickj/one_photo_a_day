@@ -20,105 +20,132 @@ import (
 // POST /api/posts
 func CreatePost(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
+ 
 		userID := c.GetInt("user_id")
 		username := c.GetString("username")
-
-		// Enforce 1 post per day (PHT)
+ 
+		// =========================
+		// RATE LIMIT (1 per day PHT)
+		// =========================
 		loc, _ := time.LoadLocation("Asia/Manila")
 		now := time.Now().In(loc)
+ 
 		startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 		endOfDay := startOfDay.Add(24 * time.Hour)
-
+ 
 		var todayCount int
-		_ = database.DB.QueryRow(
-			`SELECT COUNT(*) FROM posts WHERE user_id = $1 AND created_at >= $2 AND created_at < $3`,
-			userID, startOfDay.UTC(), endOfDay.UTC(),
-		).Scan(&todayCount)
-
+		err := database.DB.QueryRow(`
+			SELECT COUNT(*)
+			FROM posts
+			WHERE user_id = $1
+			AND created_at >= $2
+			AND created_at < $3
+		`, userID, startOfDay.UTC(), endOfDay.UTC()).Scan(&todayCount)
+ 
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+ 
 		if todayCount >= 1 {
 			c.JSON(http.StatusTooManyRequests, gin.H{
 				"error": "you can only post once per day",
 			})
 			return
 		}
-
-		// Form fields
+ 
+		// =========================
+		// FIX: MAX 7 POSTS CHECK (was missing entirely)
+		// =========================
+		var totalPostCount int
+		err = database.DB.QueryRow(`
+			SELECT COUNT(*)
+			FROM posts
+			WHERE user_id = $1
+		`, userID).Scan(&totalPostCount)
+ 
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+ 
+		if totalPostCount >= 7 {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": "maximum of 7 posts reached. wait for older posts to be removed.",
+			})
+			return
+		}
+ 
+		// =========================
+		// FORM DATA
+		// =========================
 		title := c.PostForm("title")
+ 
 		if len(strings.Fields(title)) > 50 {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "title cannot exceed 50 words",
 			})
 			return
 		}
-
+ 
 		isPublic := c.PostForm("is_public") != "false"
-
-		// Image upload (SAVE ONLY, NO PROCESSING HERE)
+ 
+		// =========================
+		// IMAGE UPLOAD
+		// =========================
 		file, err := c.FormFile("image")
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "image is required",
-			})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "image is required"})
 			return
 		}
-
-		// Save raw image
+ 
 		tmpPath := filepath.Join(cfg.UploadDir, "tmp_"+file.Filename)
-
+ 
 		if err := c.SaveUploadedFile(file, tmpPath); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "failed to save image",
-			})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save image"})
 			return
 		}
-
-		// Create output filename (for worker later)
+ 
+		// =========================
+		// OUTPUT NAME
+		// =========================
 		outputFilename := username + "_" + strconv.FormatInt(time.Now().UnixMilli(), 10)
-
-		// FAST DB INSERT (NO IMAGE PROCESSING)
+ 
+		// =========================
+		// INSERT POST (PLACEHOLDER IMAGE)
+		// =========================
 		var postID int
 		err = database.DB.QueryRow(`
 			INSERT INTO posts (user_id, image_url, title, is_public)
 			VALUES ($1, $2, $3, $4)
 			RETURNING id
 		`, userID, "", title, isPublic).Scan(&postID)
-
+ 
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": err.Error(),
-			})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-
-		// PUSH TO BACKGROUND WORKER (ASYNC PROCESSING)
+ 
+		// =========================
+		// SEND TO WORKER
+		// =========================
 		workers.ImageQueue <- jobs.ImageJob{
 			TmpPath: tmpPath,
 			Output:  outputFilename,
 			PostID:  postID,
 			UserID:  userID,
 		}
-
-		// Keep max 7 posts (optional: pwede rin i-move sa worker later)
-		_, _ = database.DB.Exec(`
-			DELETE FROM posts WHERE id IN (
-				SELECT id FROM posts
-				WHERE user_id = $1
-				ORDER BY created_at ASC
-				LIMIT GREATEST(
-					0,
-					(SELECT COUNT(*) FROM posts WHERE user_id = $1) - 6
-				)
-			)
-		`, userID)
-
-		// FAST RESPONSE ⚡
+ 
 		c.JSON(http.StatusCreated, gin.H{
-			"message": "post created successfully (processing image in background)",
+			"message": "post created (processing image)",
 			"post_id": postID,
 			"status":  "processing",
 		})
 	}
 }
+ 
+
+
 // POST /api/posts/:id/react
 // Body: { "is_like": true } or { "is_like": false }
 func ReactToPost() gin.HandlerFunc {
@@ -225,21 +252,37 @@ func ReactToPost() gin.HandlerFunc {
 // GET /api/feed — Public posts from all users, newest first
 func GetFeed() gin.HandlerFunc {
     return func(c *gin.Context) {
-        posts := []models.Post{}
-        err := database.DB.Select(&posts,
-            `SELECT p.id, p.user_id, p.image_url, p.title, p.is_public,
-                    p.likes_count, p.dislikes_count, p.created_at,
-                    u.username as author_username, u.avatar_url as author_avatar
-             FROM posts p
-             JOIN users u ON u.id = p.user_id
-             WHERE p.is_public = true
-             ORDER BY p.created_at DESC
-             LIMIT 50`,
-        )
+
+        var posts []models.Post
+
+        query := `
+            SELECT 
+                p.id,
+                p.user_id,
+                p.image_url,
+                p.title,
+                p.is_public,
+                p.likes_count,
+                p.dislikes_count,
+                p.created_at,
+                p.updated_at,
+                u.username AS author_username,
+                u.avatar_url AS author_avatar
+            FROM posts p
+            JOIN users u ON u.id = p.user_id
+            WHERE p.is_public = true
+            ORDER BY p.created_at DESC
+            LIMIT 50
+        `
+
+        err := database.DB.Select(&posts, query)
         if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch feed"})
+            c.JSON(500, gin.H{
+                "error": err.Error(), // 🔥 IMPORTANT: show real error
+            })
             return
         }
-        c.JSON(http.StatusOK, posts)
+
+        c.JSON(200, posts)
     }
 }

@@ -4,6 +4,7 @@ import (
 	"backend/database"
 	"backend/jobs"
 	"backend/pipeline"
+	"log"
 	"os"
 )
 
@@ -13,21 +14,41 @@ func StartImageWorker() {
 	go func() {
 		for job := range ImageQueue {
 
+			// =========================
+			// PROCESS IMAGE
+			// =========================
 			imageURL, err := pipeline.ProcessImage(
 				job.TmpPath,
 				"uploads/processed",
 				job.Output,
 			)
 
-			if err == nil {
-				database.DB.Exec(`
-					UPDATE posts
-					SET image_url = $1
-					WHERE id = $2
-				`, imageURL, job.PostID)
+			if err != nil {
+				log.Printf("IMAGE ERROR post_id=%d: %v", job.PostID, err)
+				continue
 			}
 
-			os.Remove(job.TmpPath)
+			// =========================
+			// UPDATE DB WITH FINAL IMAGE
+			// =========================
+			_, err = database.DB.Exec(`
+				UPDATE posts
+				SET image_url = $1,
+				    updated_at = NOW()
+				WHERE id = $2
+			`, imageURL, job.PostID)
+
+			if err != nil {
+				log.Printf("DB ERROR post_id=%d: %v", job.PostID, err)
+				continue
+			}
+
+			// =========================
+			// CLEAN TEMP FILE
+			// =========================
+			_ = os.Remove(job.TmpPath)
+
+			log.Printf("SUCCESS post_id=%d", job.PostID)
 		}
 	}()
 }

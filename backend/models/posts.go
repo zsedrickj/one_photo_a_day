@@ -10,8 +10,8 @@ type Post struct {
     IsPublic      bool      `db:"is_public"      json:"is_public"`
     LikesCount    int       `db:"likes_count"    json:"likes_count"`
     DislikesCount int       `db:"dislikes_count" json:"dislikes_count"`
-    CreatedAt     time.Time `db:"created_at"     json:"created_at"`
-    UpdatedAt     time.Time `db:"updated_at"     json:"updated_at"`
+    CreatedAt *time.Time `db:"created_at" json:"created_at"`
+    UpdatedAt *time.Time `db:"updated_at" json:"updated_at"`
 
     // Joined fields
     AuthorUsername string `db:"author_username" json:"author_username,omitempty"`
