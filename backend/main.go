@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 
 	"github.com/gin-contrib/cors"
@@ -61,11 +60,9 @@ func main() {
         auth.POST("/users/:id/unfollow", handlers.Unfollow())
     }
 
-    // Health check
-    r.GET("/health", func(c *gin.Context) {
-        c.JSON(http.StatusOK, gin.H{"status": "ok"})
-    })
+    
 
     log.Printf("Backend running on :%s", cfg.Port)
+    workers.StartImageWorker()
     r.Run(":" + cfg.Port)
 }
