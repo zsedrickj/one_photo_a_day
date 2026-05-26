@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  /* ─── Colors ─────────────────────────────── */
+  --color-primary:       #2C5EAD;
+  --color-primary-50:    #EEF3FB;
+  --color-primary-100:   #D5E2F5;
+  --color-primary-200:   #ABCAEA;
+  --color-primary-700:   #1E4485;
+  --color-background:    #F8FAFC;
+  --color-surface:       #FFFFFF;
+  --color-ink:           #1E293B;
+  --color-ink-muted:     #64748B;
+  --color-ink-faint:     #CBD5E1;
+  --color-accent:        #E2440F;
+  --color-success:       #16A34A;
+
+  /* ─── Fonts ──────────────────────────────── */
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-sans:    "DM Sans", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", "Fira Code", monospace;
+
+  /* ─── Shadows ────────────────────────────── */
+  --shadow-card:       0 1px 3px 0 rgba(30,41,59,0.08), 0 1px 2px -1px rgba(30,41,59,0.06);
+  --shadow-card-hover: 0 4px 12px 0 rgba(44,94,173,0.14);
+  --shadow-pixel:      3px 3px 0 0 #1E293B;
+
+  /* ─── Border radius ──────────────────────── */
+  --radius-px:   2px;
+  --radius-card: 6px;
+}
+
+/* ─── Custom utilities ───────────────────────── */
+@utility pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@utility pixel-frame {
+  image-rendering: pixelated;
+  border: 2px solid #1E293B;
+  box-shadow: 3px 3px 0 0 #1E293B;
+}
