@@ -3,17 +3,71 @@
   import { reactionMap, react } from "$lib/stores/interaction.js";
   import { imageUrl } from "$lib/api/client.js";
 
-  const { posts = [], mode = "recent", label = "" } = $props();
+  const props = $props();
+
+  let posts = $state(props.posts ?? []);
+  let mode = props.mode ?? "recent";
+  let label = props.label ?? "";
+
+  $effect(() => {
+    posts = props.posts ?? [];
+  });
 
   let reactingId = $state(null);
   let errorMap = $state({});
 
   async function handleReact(postId, isLike) {
     if (!$isLoggedIn || reactingId === postId) return;
+
     reactingId = postId;
     errorMap = { ...errorMap, [postId]: "" };
+
+    const postIndex = posts.findIndex((p) => p.id === postId);
+    if (postIndex === -1) return;
+
+    const post = posts[postIndex];
+
+    // IMPORTANT: use LOCAL UI state, NOT reactionMap (fix stale bug)
+    const current = post.my_reaction ?? null;
+
+    let likes = post.likes_count;
+    let dislikes = post.dislikes_count;
+
+    // STEP 1: remove old reaction
+    if (current === "like") likes--;
+    if (current === "dislike") dislikes--;
+
+    let newReaction = current;
+
+    // STEP 2: toggle logic
+    if (current === (isLike ? "like" : "dislike")) {
+      // toggle OFF
+      newReaction = null;
+    } else {
+      // switch or new reaction
+      newReaction = isLike ? "like" : "dislike";
+
+      if (isLike) likes++;
+      else dislikes++;
+    }
+
+    // STEP 3: update UI immediately (OPTIMISTIC UPDATE)
+    posts[postIndex] = {
+      ...post,
+      likes_count: Math.max(0, likes),
+      dislikes_count: Math.max(0, dislikes),
+      my_reaction: newReaction,
+    };
+
+    posts = [...posts];
+
+    // STEP 4: backend sync
     const result = await react(postId, isLike);
-    if (!result.ok) errorMap = { ...errorMap, [postId]: result.error };
+
+    if (!result.ok) {
+      errorMap = { ...errorMap, [postId]: result.error };
+    }
+
     reactingId = null;
   }
 

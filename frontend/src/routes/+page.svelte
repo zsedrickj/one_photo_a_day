@@ -2,18 +2,32 @@
   import { onMount } from "svelte";
   import Navbar from "$lib/components/Navbar.svelte";
   import PostGrid from "$lib/components/PostGrid.svelte";
+  import PostComposer from "$lib/components/PostComposer.svelte";
   import AuthModal from "$lib/components/AuthModal.svelte";
+  import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
   import { getFeed } from "$lib/api/client.js";
+  import { userPostedToday } from "$lib/utils/date.js";
 
   let posts = $state([]);
   let loading = $state(true);
   let error = $state("");
   let showAuthModal = $state(false);
 
-  onMount(async () => {
+  const postedToday = $derived(
+    $currentUser ? userPostedToday(posts, $currentUser.id) : false,
+  );
+
+  async function loadFeed() {
     const { data, error: err } = await getFeed();
     if (err) error = err;
-    else posts = data ?? [];
+    else {
+      error = "";
+      posts = data ?? [];
+    }
+  }
+
+  onMount(async () => {
+    await loadFeed();
     loading = false;
   });
 </script>
@@ -64,6 +78,15 @@
       </button>
     </div>
   {:else}
+    {#if $isLoggedIn}
+      <div class="max-w-5xl mx-auto px-4 mb-6">
+        <PostComposer
+          {postedToday}
+          onPosted={loadFeed}
+          onLoginRequired={() => (showAuthModal = true)}
+        />
+      </div>
+    {/if}
     <PostGrid {posts} mode="recent"></PostGrid>
   {/if}
 </main>
