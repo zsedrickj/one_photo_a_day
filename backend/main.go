@@ -17,10 +17,14 @@ import (
 func main() {
     cfg := config.Load()
 
-    // Ensure upload directory exists
+    // Ensure upload directories exist
     if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
         log.Fatalf("Cannot create upload dir: %v", err)
     }
+    if err := os.MkdirAll(cfg.ProcessedDir(), 0755); err != nil {
+        log.Fatalf("Cannot create processed upload dir: %v", err)
+    }
+    log.Printf("Upload dir: %s", cfg.UploadDir)
 
     // Connect database
     database.Connect(cfg)
@@ -64,6 +68,6 @@ func main() {
     
 
     log.Printf("Backend running on :%s", cfg.Port)
-    workers.StartImageWorker()
+    workers.StartImageWorker(cfg)
     r.Run(":" + cfg.Port)
 }

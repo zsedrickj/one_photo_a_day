@@ -1,6 +1,7 @@
 package workers
 
 import (
+	"backend/config"
 	"backend/database"
 	"backend/jobs"
 	"backend/pipeline"
@@ -10,24 +11,20 @@ import (
 
 var ImageQueue = make(chan jobs.ImageJob, 100)
 
-func StartImageWorker() {
+func StartImageWorker(cfg *config.Config) {
+	processedDir := cfg.ProcessedDir()
+
 	go func() {
 		for job := range ImageQueue {
 
-			// =========================
-			// AUTO-CREATE FOLDER KUNG WALA PA
-			// =========================
-			if err := os.MkdirAll("uploads/processed", 0755); err != nil {
+			if err := os.MkdirAll(processedDir, 0755); err != nil {
 				log.Printf("MKDIR ERROR post_id=%d: %v", job.PostID, err)
 				continue
 			}
 
-			// =========================
-			// PROCESS IMAGE
-			// =========================
 			imageURL, err := pipeline.ProcessImage(
 				job.TmpPath,
-				"uploads/processed",
+				processedDir,
 				job.Output,
 			)
 

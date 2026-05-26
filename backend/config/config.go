@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/joho/godotenv"
 )
@@ -29,8 +30,22 @@ func Load() *Config {
 		DBName:     getEnv("DB_NAME", "one_photo_a_day"),
 		JWTSecret:  getEnv("JWT_SECRET", "supersecretkey_change_in_production"),
 		Port:       getEnv("PORT", "8080"),
-		UploadDir:  getEnv("UPLOAD_DIR", "./uploads"),
+		UploadDir:  resolveUploadDir(getEnv("UPLOAD_DIR", "./uploads")),
 	}
+}
+
+func (c *Config) ProcessedDir() string {
+	return filepath.Join(c.UploadDir, "processed")
+}
+
+func resolveUploadDir(dir string) string {
+	if filepath.IsAbs(dir) {
+		return dir
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		return abs
+	}
+	return dir
 }
 
 func getEnv(key, fallback string) string {

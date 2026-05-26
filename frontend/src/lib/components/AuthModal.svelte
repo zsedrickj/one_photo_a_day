@@ -83,7 +83,9 @@
     if (error) {
       errorMsg = error.includes("already taken")
         ? "Username o email ay ginagamit na."
-        : error;
+        : error.includes("HEIC")
+          ? "JPG o PNG lang ang avatar (hindi HEIC mula sa iPhone)."
+          : error;
       loading = false;
       return;
     }
@@ -277,7 +279,7 @@
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
                   class="hidden"
                   onchange={handleAvatarChange}
                 />

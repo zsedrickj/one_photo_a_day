@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,8 +43,25 @@ func Register(cfg *config.Config) gin.HandlerFunc {
 		// -------------------------
 		avatarURL := ""
 
-		avatarFile, err := c.FormFile("avatar")
-		if err == nil {
+		avatarFile, formErr := c.FormFile("avatar")
+		if formErr == nil {
+			ext := strings.ToLower(filepath.Ext(avatarFile.Filename))
+			switch ext {
+			case ".jpg", ".jpeg", ".png", ".gif", ".webp":
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{
+					"error": "avatar must be JPG, PNG, GIF, or WebP (not HEIC)",
+				})
+				return
+			}
+
+			if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": "failed to prepare upload directory",
+				})
+				return
+			}
+
 			tmpPath := filepath.Join(cfg.UploadDir, "tmp_"+avatarFile.Filename)
 
 			if err := c.SaveUploadedFile(avatarFile, tmpPath); err != nil {
@@ -53,15 +71,29 @@ func Register(cfg *config.Config) gin.HandlerFunc {
 				return
 			}
 
-			avatarURL, err = pipeline.ProcessImage(
-				tmpPath,
-				cfg.UploadDir,
-				"avatar_"+username,
-			)
-
-			if err != nil {
+			processedDir := cfg.ProcessedDir()
+			if err := os.MkdirAll(processedDir, 0755); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "failed to process avatar",
+					"error": "failed to prepare avatar directory",
+				})
+				return
+			}
+
+			avatarName := "avatar_" + username
+			var processErr error
+			avatarURL, processErr = pipeline.ProcessImage(tmpPath, processedDir, avatarName)
+			_ = os.Remove(tmpPath)
+
+			if processErr != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": "failed to process avatar: " + processErr.Error(),
+				})
+				return
+			}
+
+			if _, err := os.Stat(filepath.Join(processedDir, avatarName+".png")); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": "avatar file was not saved",
 				})
 				return
 			}
@@ -97,6 +129,9 @@ func Register(cfg *config.Config) gin.HandlerFunc {
 		`, username, email, string(hash), avatarURL)
 
 		if err != nil {
+			if avatarURL != "" {
+				_ = os.Remove(filepath.Join(cfg.ProcessedDir(), "avatar_"+username+".png"))
+			}
 
 			// -------------------------
 			// DUPLICATE USER CHECK

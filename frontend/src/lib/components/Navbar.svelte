@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import { isLoggedIn, currentUser, logout } from "$lib/stores/auth.js";
+  import { imageUrl } from "$lib/api/client.js";
 
   const { onLoginClick = () => {} } = $props();
 
@@ -34,7 +35,7 @@
           >
             {#if $currentUser?.avatar_url}
               <img
-                src={`http://localhost:8080${$currentUser.avatar_url}`}
+                src={imageUrl($currentUser.avatar_url)}
                 alt="{$currentUser.username} avatar"
                 class="w-8 h-8 rounded-[2px] pixel-frame object-cover pixelated"
               />

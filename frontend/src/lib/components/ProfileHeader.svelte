@@ -27,6 +27,12 @@
   let loading = $state(false);
   let errorMsg = $state("");
   let showFollowers = $state(false);
+  let avatarBroken = $state(false);
+
+  $effect(() => {
+    profile;
+    avatarBroken = false;
+  });
 
   async function handleUnfollow() {
     if (loading) return;
@@ -42,11 +48,12 @@
   <div class="flex flex-col sm:flex-row items-start sm:items-center gap-6">
     <!-- Avatar -->
     <div class="relative shrink-0">
-      {#if profile.avatar_url}
+      {#if profile.avatar_url && !avatarBroken}
         <img
           src={imageUrl(profile.avatar_url)}
           alt="{profile.username}'s avatar"
           class="w-20 h-20 object-cover pixelated pixel-frame rounded-[2px]"
+          onerror={() => (avatarBroken = true)}
         />
       {:else}
         <div
