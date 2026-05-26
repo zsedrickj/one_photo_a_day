@@ -3,11 +3,11 @@ package pipeline
 import (
 	"image"
 	"image/color"
-	"image/draw"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 
 	_ "image/gif"
 	_ "image/jpeg"
@@ -30,7 +30,6 @@ var bayerMatrix4x4 = [4][4]float64{
 	{15, 7, 13, 5},
 }
 
-// Normalize bayer threshold to [-0.5, 0.5] range
 func bayerThreshold(x, y int) float64 {
 	return (bayerMatrix4x4[y%4][x%4]/16.0 - 0.5)
 }
@@ -64,10 +63,14 @@ func medianCutQuantize(img image.Image, numColors int) color.Palette {
 	buckets := []colorBucket{{pixels: pixels}}
 
 	for len(buckets) < numColors {
-		// Find bucket with largest range
+		// Hanapin ang bucket na may pinakamalaking color range
+		// at may higit sa 1 pixel
 		maxRange := -1.0
-		maxIdx := 0
+		maxIdx := -1
 		for i, b := range buckets {
+			if len(b.pixels) <= 1 {
+				continue
+			}
 			r := channelRange(b.pixels)
 			if r > maxRange {
 				maxRange = r
@@ -75,16 +78,30 @@ func medianCutQuantize(img image.Image, numColors int) color.Palette {
 			}
 		}
 
+		// Kung walang bucket na mahahati pa, tigilan na
+		if maxIdx < 0 {
+			break
+		}
+
 		b := buckets[maxIdx]
 		buckets = append(buckets[:maxIdx], buckets[maxIdx+1:]...)
 
-		// Determine which channel has the largest range and sort by it
 		rMin, rMax, gMin, gMax, bMin, bMax := channelMinMax(b.pixels)
 		rRange := float64(rMax - rMin)
 		gRange := float64(gMax - gMin)
 		bRange := float64(bMax - bMin)
 
-		sortPixelsByChannel(b.pixels, rRange, gRange, bRange)
+		// FIX: sort.Slice (O n log n) — pinalitan ang insertion sort (O n²)
+		// na sobrang bagal sa malaking buckets
+		channel := 0
+		if gRange >= rRange && gRange >= bRange {
+			channel = 1
+		} else if bRange >= rRange && bRange >= gRange {
+			channel = 2
+		}
+		sort.Slice(b.pixels, func(i, j int) bool {
+			return channelVal(b.pixels[i], channel) < channelVal(b.pixels[j], channel)
+		})
 
 		mid := len(b.pixels) / 2
 		buckets = append(buckets, colorBucket{pixels: b.pixels[:mid]})
@@ -131,26 +148,6 @@ func channelMinMax(pixels []color.RGBA) (rMin, rMax, gMin, gMax, bMin, bMax uint
 	return
 }
 
-func sortPixelsByChannel(pixels []color.RGBA, rRange, gRange, bRange float64) {
-	// Simple insertion sort — small enough for typical buckets
-	channel := 0
-	if gRange >= rRange && gRange >= bRange {
-		channel = 1
-	} else if bRange >= rRange && bRange >= gRange {
-		channel = 2
-	}
-
-	for i := 1; i < len(pixels); i++ {
-		key := pixels[i]
-		j := i - 1
-		for j >= 0 && channelVal(pixels[j], channel) > channelVal(key, channel) {
-			pixels[j+1] = pixels[j]
-			j--
-		}
-		pixels[j+1] = key
-	}
-}
-
 func channelVal(p color.RGBA, ch int) uint8 {
 	switch ch {
 	case 1:
@@ -177,28 +174,46 @@ func averageColor(pixels []color.RGBA) color.Color {
 }
 
 // =========================
-// BAYER DITHERING + PALETTE MAP
+// NEAREST COLOR — pure RGB Euclidean distance
 // =========================
+func nearestColorIndex(palette color.Palette, target color.RGBA) uint8 {
+	minDist := math.MaxFloat64
+	var idx uint8
+	for i, c := range palette {
+		pr, pg, pb, _ := c.RGBA()
+		dr := float64(pr>>8) - float64(target.R)
+		dg := float64(pg>>8) - float64(target.G)
+		db := float64(pb>>8) - float64(target.B)
+		dist := dr*dr + dg*dg + db*db
+		if dist < minDist {
+			minDist = dist
+			idx = uint8(i)
+		}
+	}
+	return idx
+}
 
+// =========================
+// BAYER DITHERING
+// =========================
 func applyBayerDithering(src image.Image, palette color.Palette) *image.Paletted {
 	bounds := src.Bounds()
 	dst := image.NewPaletted(bounds, palette)
 
-	spread := 32.0 // Controls dither strength (tune as needed)
+	spread := 32.0
 
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			r, g, b, _ := src.At(x, y).RGBA()
 
-			// Add bayer threshold to each channel
 			threshold := bayerThreshold(x, y) * spread
 
-			nr := clamp(float64(r>>8) + threshold)
-			ng := clamp(float64(g>>8) + threshold)
-			nb := clamp(float64(b>>8) + threshold)
+			nr := clamp(float64(r>>8)+threshold)
+			ng := clamp(float64(g>>8)+threshold)
+			nb := clamp(float64(b>>8)+threshold)
 
 			dithered := color.RGBA{nr, ng, nb, 255}
-			dst.SetColorIndex(x, y, uint8(palette.Index(dithered)))
+			dst.SetColorIndex(x, y, nearestColorIndex(palette, dithered))
 		}
 	}
 
@@ -218,10 +233,8 @@ func clamp(v float64) uint8 {
 // =========================
 // MAIN PIPELINE ENTRY
 // =========================
-
 func ProcessImage(inputPath, outputDir, filename string) (string, error) {
 
-	// --- Decode ---
 	f, err := os.Open(inputPath)
 	if err != nil {
 		return "", err
@@ -233,21 +246,14 @@ func ProcessImage(inputPath, outputDir, filename string) (string, error) {
 		return "", err
 	}
 
-	// --- Resize if needed ---
 	if src.Bounds().Dx() > maxWidth {
 		src = imaging.Resize(src, maxWidth, 0, imaging.Lanczos)
 	}
 
-	// --- FIX 1: Adaptive 16-color palette via median cut (was hardcoded static palette) ---
 	palette := medianCutQuantize(src, 16)
 
-	// --- FIX 2: Bayer ordered dithering (was Floyd-Steinberg) ---
 	dst := applyBayerDithering(src, palette)
 
-	// Fallback: ensure dst is correctly typed (safety check)
-	_ = draw.FloydSteinberg // imported but intentionally unused — Bayer is used instead
-
-	// --- FIX 3: PNG BestCompression (was default png.Encode with no compression level) ---
 	outPath := filepath.Join(outputDir, filename+".png")
 	outFile, err := os.Create(outPath)
 	if err != nil {

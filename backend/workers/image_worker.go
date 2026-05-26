@@ -15,6 +15,14 @@ func StartImageWorker() {
 		for job := range ImageQueue {
 
 			// =========================
+			// AUTO-CREATE FOLDER KUNG WALA PA
+			// =========================
+			if err := os.MkdirAll("uploads/processed", 0755); err != nil {
+				log.Printf("MKDIR ERROR post_id=%d: %v", job.PostID, err)
+				continue
+			}
+
+			// =========================
 			// PROCESS IMAGE
 			// =========================
 			imageURL, err := pipeline.ProcessImage(
