@@ -54,6 +54,8 @@ export const apiPostForm = (path, form, opts = {}) =>
 
 export const getFeed = () => apiGet("/feed");
 export const getProfile = (username) => apiGet(`/users/${username}`);
+export const getFollowers = (username) =>
+  apiGet(`/users/${username}/followers`);
 export const loginUser = (email, password) =>
   apiPost("/login", { email, password });
 export const registerUser = (formData) => apiPostForm("/register", formData);

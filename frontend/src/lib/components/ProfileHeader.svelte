@@ -2,6 +2,7 @@
   import { currentUser, isLoggedIn } from "$lib/stores/auth.js";
   import { followMap, seedFollow, unfollow } from "$lib/stores/interaction.js";
   import { imageUrl } from "$lib/api/client.js";
+  import FollowersModal from "$lib/components/FollowersModal.svelte";
 
   const { profile } = $props();
 
@@ -25,6 +26,7 @@
 
   let loading = $state(false);
   let errorMsg = $state("");
+  let showFollowers = $state(false);
 
   async function handleUnfollow() {
     if (loading) return;
@@ -69,12 +71,16 @@
           >joined {profile.date_joined}</span
         >
         <span class="font-mono text-xs text-ink-muted">·</span>
-        <span class="font-mono text-xs">
+        <button
+          type="button"
+          class="font-mono text-xs hover:underline underline-offset-2 transition"
+          onclick={() => (showFollowers = true)}
+        >
           <span class="text-ink font-medium">{localFollowers}</span>
           <span class="text-ink-muted ml-1"
             >follower{localFollowers !== 1 ? "s" : ""}</span
           >
-        </span>
+        </button>
       </div>
 
       {#if errorMsg}
@@ -138,3 +144,9 @@
     {/if}
   </div>
 </section>
+
+<FollowersModal
+  open={showFollowers}
+  username={profile.username}
+  onClose={() => (showFollowers = false)}
+/>

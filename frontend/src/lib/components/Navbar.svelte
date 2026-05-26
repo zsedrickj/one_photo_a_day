@@ -1,5 +1,7 @@
 <script>
-  import { isLoggedIn, currentUser, logout } from '$lib/stores/auth.js';
+  import { goto } from "$app/navigation";
+  import { page } from "$app/stores";
+  import { isLoggedIn, currentUser, logout } from "$lib/stores/auth.js";
 
   const { onLoginClick = () => {} } = $props();
 
@@ -8,6 +10,9 @@
   function handleLogout() {
     logout();
     menuOpen = false;
+    if ($page.url.pathname.startsWith("/profile")) {
+      goto("/");
+    }
   }
 </script>
 

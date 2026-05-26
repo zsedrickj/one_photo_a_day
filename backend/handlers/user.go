@@ -75,3 +75,37 @@ func GetProfile() gin.HandlerFunc {
         })
     }
 }
+
+// GET /api/users/:username/followers
+func GetFollowers() gin.HandlerFunc {
+    return func(c *gin.Context) {
+        username := c.Param("username")
+
+        var userID int
+        err := database.DB.QueryRow(
+            `SELECT id FROM users WHERE username = $1`, username,
+        ).Scan(&userID)
+        if err != nil {
+            c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+            return
+        }
+
+        followers := make([]models.Follower, 0)
+        err = database.DB.Select(&followers, `
+            SELECT
+                u.id         AS id,
+                u.username   AS username,
+                COALESCE(u.avatar_url, '') AS avatar_url
+            FROM follows f
+            INNER JOIN users u ON u.id = f.follower_id
+            WHERE f.following_id = $1
+            ORDER BY u.username ASC
+        `, userID)
+        if err != nil {
+            c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+            return
+        }
+
+        c.JSON(http.StatusOK, followers)
+    }
+}

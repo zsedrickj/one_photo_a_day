@@ -48,7 +48,7 @@
   {:else if profile}
     <ProfileHeader {profile}></ProfileHeader>
     <div class="mt-2 flex flex-col gap-8">
-      <PostGrid posts={profile.recent_posts} mode="recent" label="Recent"
+      <PostGrid posts={profile.recent_posts} mode="compact" label="Recent"
       ></PostGrid>
       <PostGrid posts={profile.top_posts} mode="top" label="Top Posts"
       ></PostGrid>

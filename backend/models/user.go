@@ -12,6 +12,12 @@ type User struct {
     UpdatedAt    time.Time `db:"updated_at"    json:"updated_at"`
 }
 
+type Follower struct {
+    ID        int    `db:"id"         json:"id"`
+    Username  string `db:"username"   json:"username"`
+    AvatarURL string `db:"avatar_url" json:"avatar_url"`
+}
+
 type UserProfile struct {
     ID             int    `json:"id"`
     Username       string `json:"username"`

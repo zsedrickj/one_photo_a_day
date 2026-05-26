@@ -1,17 +1,21 @@
 <script>
-  import { isLoggedIn } from "$lib/stores/auth.js";
+  import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
   import { reactionMap, react } from "$lib/stores/interaction.js";
   import { imageUrl } from "$lib/api/client.js";
 
-  const props = $props();
+  let {
+    posts: postsProp = [],
+    mode = "recent",
+    label = "",
+  } = $props();
 
-  let posts = $state(props.posts ?? []);
-  let mode = props.mode ?? "recent";
-  let label = props.label ?? "";
+  let posts = $state(postsProp);
 
   $effect(() => {
-    posts = props.posts ?? [];
+    posts = postsProp ?? [];
   });
+
+  const isCompact = $derived(mode === "top" || mode === "compact");
 
   let reactingId = $state(null);
   let errorMap = $state({});
@@ -72,8 +76,8 @@
   }
 
   const gridClass = $derived(
-    mode === "top"
-      ? "grid grid-cols-5 gap-2"
+    isCompact
+      ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"
       : "grid grid-cols-1 md:grid-cols-2 gap-4",
   );
 
@@ -107,6 +111,8 @@
         {@const myReaction = $reactionMap.get(post.id) ?? null}
         {@const isLoading = reactingId === post.id}
         {@const imgSrc = imageUrl(post.image_url)}
+        {@const isOwnPost =
+          $currentUser != null && post.user_id === $currentUser.id}
 
         <article
           class="group relative bg-surface border-2 border-ink rounded-[2px] shadow-card hover:shadow-card-hover hover:-translate-y-px transition-all duration-200 overflow-hidden flex flex-col"
@@ -153,7 +159,7 @@
           </div>
 
           <!-- Card body — hidden in top mode -->
-          {#if mode !== "top"}
+          {#if !isCompact}
             <div class="flex flex-col flex-1 p-3 gap-2">
               {#if post.title}
                 <p class="font-sans text-sm text-ink leading-snug line-clamp-2">
@@ -186,55 +192,59 @@
                   >{formatDate(post.created_at)}</span
                 >
 
-                <div class="flex items-center gap-1">
-                  <!-- Like -->
-                  <button
-                    class="flex items-center gap-1 font-mono text-xs px-2 py-1 rounded-[2px] border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed {myReaction ===
-                    'like'
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-transparent text-ink-muted border-ink-faint hover:border-primary hover:text-primary'}"
-                    title="Like"
-                    disabled={!$isLoggedIn || isLoading}
-                    onclick={() => handleReact(post.id, true)}
-                  >
-                    <svg
-                      class="w-3.5 h-3.5"
-                      viewBox="0 0 16 16"
-                      fill={myReaction === "like" ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      stroke-width="1.5"
+                {#if !isOwnPost}
+                  <div class="flex items-center gap-1">
+                    <!-- Like -->
+                    <button
+                      class="flex items-center gap-1 font-mono text-xs px-2 py-1 rounded-[2px] border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed {myReaction ===
+                      'like'
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-transparent text-ink-muted border-ink-faint hover:border-primary hover:text-primary'}"
+                      title="Like"
+                      disabled={!$isLoggedIn || isLoading}
+                      onclick={() => handleReact(post.id, true)}
                     >
-                      <path
-                        d="M2 9.5h2.5V14H2V9.5zM4.5 9.5l2-5.5a2 2 0 012 2v2h4l-1.5 6H4.5V9.5z"
-                      />
-                    </svg>
-                    <span>{post.likes_count}</span>
-                  </button>
+                      <svg
+                        class="w-3.5 h-3.5"
+                        viewBox="0 0 16 16"
+                        fill={myReaction === "like" ? "currentColor" : "none"}
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      >
+                        <path
+                          d="M2 9.5h2.5V14H2V9.5zM4.5 9.5l2-5.5a2 2 0 012 2v2h4l-1.5 6H4.5V9.5z"
+                        />
+                      </svg>
+                      <span>{post.likes_count}</span>
+                    </button>
 
-                  <!-- Dislike -->
-                  <button
-                    class="flex items-center gap-1 font-mono text-xs px-2 py-1 rounded-[2px] border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed {myReaction ===
-                    'dislike'
-                      ? 'bg-accent text-white border-accent'
-                      : 'bg-transparent text-ink-muted border-ink-faint hover:border-accent hover:text-accent'}"
-                    title="Dislike"
-                    disabled={!$isLoggedIn || isLoading}
-                    onclick={() => handleReact(post.id, false)}
-                  >
-                    <svg
-                      class="w-3.5 h-3.5"
-                      viewBox="0 0 16 16"
-                      fill={myReaction === "dislike" ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      stroke-width="1.5"
+                    <!-- Dislike -->
+                    <button
+                      class="flex items-center gap-1 font-mono text-xs px-2 py-1 rounded-[2px] border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed {myReaction ===
+                      'dislike'
+                        ? 'bg-accent text-white border-accent'
+                        : 'bg-transparent text-ink-muted border-ink-faint hover:border-accent hover:text-accent'}"
+                      title="Dislike"
+                      disabled={!$isLoggedIn || isLoading}
+                      onclick={() => handleReact(post.id, false)}
                     >
-                      <path
-                        d="M14 6.5H11.5V2H14V6.5zM11.5 6.5l-2 5.5a2 2 0 01-2-2V8H3.5l1.5-6h6.5V6.5z"
-                      />
-                    </svg>
-                    <span>{post.dislikes_count}</span>
-                  </button>
-                </div>
+                      <svg
+                        class="w-3.5 h-3.5"
+                        viewBox="0 0 16 16"
+                        fill={myReaction === "dislike"
+                          ? "currentColor"
+                          : "none"}
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      >
+                        <path
+                          d="M14 6.5H11.5V2H14V6.5zM11.5 6.5l-2 5.5a2 2 0 01-2-2V8H3.5l1.5-6h6.5V6.5z"
+                        />
+                      </svg>
+                      <span>{post.dislikes_count}</span>
+                    </button>
+                  </div>
+                {/if}
               </div>
 
               {#if errorMap[post.id]}
