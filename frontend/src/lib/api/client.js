@@ -52,7 +52,7 @@ export const apiPost = (path, body, opts = {}) =>
 export const apiPostForm = (path, form, opts = {}) =>
   apiFetch(path, { method: "POST", body: form, ...opts });
 
-export const getFeed = () => apiGet("/feed");
+export const getFeed = (token) => apiGet("/feed", { token });
 export const getProfile = (username) => apiGet(`/users/${username}`);
 export const getFollowers = (username) =>
   apiGet(`/users/${username}/followers`);

@@ -13,6 +13,9 @@ type Post struct {
     CreatedAt *time.Time `db:"created_at" json:"created_at"`
     UpdatedAt *time.Time `db:"updated_at" json:"updated_at"`
 
+    MyReaction *string `db:"my_reaction" json:"my_reaction"`
+
+
     // Joined fields
     AuthorUsername string `db:"author_username" json:"author_username,omitempty"`
     AuthorAvatar   string `db:"author_avatar"   json:"author_avatar,omitempty"`

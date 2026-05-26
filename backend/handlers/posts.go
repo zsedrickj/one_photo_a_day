@@ -253,6 +253,9 @@ func ReactToPost() gin.HandlerFunc {
 func GetFeed() gin.HandlerFunc {
     return func(c *gin.Context) {
 
+        // Optional auth — works for guests too (my_reaction will just be NULL)
+        userID := c.GetInt("user_id") // 0 if not logged in
+
         var posts []models.Post
 
         query := `
@@ -267,19 +270,25 @@ func GetFeed() gin.HandlerFunc {
                 p.created_at,
                 p.updated_at,
                 u.username AS author_username,
-                u.avatar_url AS author_avatar
+                u.avatar_url AS author_avatar,
+                CASE 
+                    WHEN r.is_like = true  THEN 'like'
+                    WHEN r.is_like = false THEN 'dislike'
+                    ELSE NULL
+                END AS my_reaction
             FROM posts p
             JOIN users u ON u.id = p.user_id
+            LEFT JOIN reactions r 
+                ON r.post_id = p.id 
+                AND r.user_id = $1
             WHERE p.is_public = true
             ORDER BY p.created_at DESC
             LIMIT 50
         `
 
-        err := database.DB.Select(&posts, query)
+        err := database.DB.Select(&posts, query, userID)
         if err != nil {
-            c.JSON(500, gin.H{
-                "error": err.Error(), // 🔥 IMPORTANT: show real error
-            })
+            c.JSON(500, gin.H{"error": err.Error()})
             return
         }
 

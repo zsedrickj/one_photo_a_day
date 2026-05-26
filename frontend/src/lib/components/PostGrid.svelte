@@ -3,11 +3,7 @@
   import { reactionMap, react } from "$lib/stores/interaction.js";
   import { imageUrl } from "$lib/api/client.js";
 
-  let {
-    posts: postsProp = [],
-    mode = "recent",
-    label = "",
-  } = $props();
+  let { posts: postsProp = [], mode = "recent", label = "" } = $props();
 
   let posts = $state(postsProp);
 
@@ -108,7 +104,8 @@
   {:else}
     <div class={gridClass}>
       {#each posts as post (post.id)}
-        {@const myReaction = $reactionMap.get(post.id) ?? null}
+        {@const myReaction =
+          $reactionMap.get(post.id) ?? post.my_reaction ?? null}
         {@const isLoading = reactingId === post.id}
         {@const imgSrc = imageUrl(post.image_url)}
         {@const isOwnPost =

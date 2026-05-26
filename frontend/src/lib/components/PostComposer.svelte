@@ -119,6 +119,7 @@
     {/if}
 
     <div class="flex-1 flex flex-col gap-2">
+      <!-- svelte-ignore element_invalid_self_closing_tag -->
       <textarea
         bind:value={text}
         onkeydown={handleKeydown}

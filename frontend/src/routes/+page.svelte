@@ -7,7 +7,9 @@
   import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
   import { getFeed } from "$lib/api/client.js";
   import { userPostedToday } from "$lib/utils/date.js";
-
+  import { seedReaction } from "$lib/stores/interaction.js"; //
+  import { token } from "$lib/stores/auth.js";
+  import { get } from "svelte/store";
   let posts = $state([]);
   let loading = $state(true);
   let error = $state("");
@@ -18,11 +20,17 @@
   );
 
   async function loadFeed() {
-    const { data, error: err } = await getFeed();
+    const { data, error: err } = await getFeed(get(token)); // UPDATED
     if (err) error = err;
     else {
       error = "";
       posts = data ?? [];
+
+      posts.forEach((post) => {
+        if (post.my_reaction) {
+          seedReaction(post.id, post.my_reaction);
+        }
+      });
     }
   }
 

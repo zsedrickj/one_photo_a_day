@@ -53,7 +53,7 @@ func main() {
         api.POST("/login", handlers.Login(cfg))
         api.GET("/users/:username/followers", handlers.GetFollowers())
         api.GET("/users/:username", handlers.GetProfile())
-        api.GET("/feed", handlers.GetFeed())
+        api.GET("/feed", middleware.OptionalAuth(cfg), handlers.GetFeed())
     }
 
     // Protected routes
