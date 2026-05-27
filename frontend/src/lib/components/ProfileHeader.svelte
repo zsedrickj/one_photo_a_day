@@ -7,7 +7,9 @@
   const { profile } = $props();
 
   $effect(() => {
-    seedFollow(profile.id, profile.is_following);
+    if (!$followMap.has(profile.id)) {
+      seedFollow(profile.id, profile.is_following);
+    }
   });
 
   const isFollowing = $derived(

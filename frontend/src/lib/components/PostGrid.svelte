@@ -62,7 +62,7 @@
     posts = [...posts];
 
     // STEP 4: backend sync
-    const result = await react(postId, isLike);
+    const result = await react(postId, isLike, post.user_id);
 
     if (!result.ok) {
       errorMap = { ...errorMap, [postId]: result.error };

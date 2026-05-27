@@ -53,7 +53,8 @@ export const apiPostForm = (path, form, opts = {}) =>
   apiFetch(path, { method: "POST", body: form, ...opts });
 
 export const getFeed = (token) => apiGet("/feed", { token });
-export const getProfile = (username) => apiGet(`/users/${username}`);
+export const getProfile = (username, token) =>
+  apiGet(`/users/${username}`, { token });
 export const getFollowers = (username) =>
   apiGet(`/users/${username}/followers`);
 export const loginUser = (email, password) =>

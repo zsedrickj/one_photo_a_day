@@ -52,7 +52,7 @@ func main() {
         api.POST("/register", handlers.Register(cfg))
         api.POST("/login", handlers.Login(cfg))
         api.GET("/users/:username/followers", handlers.GetFollowers())
-        api.GET("/users/:username", handlers.GetProfile())
+        api.GET("/users/:username", middleware.OptionalAuth(cfg), handlers.GetProfile())
         api.GET("/feed", middleware.OptionalAuth(cfg), handlers.GetFeed())
     }
 

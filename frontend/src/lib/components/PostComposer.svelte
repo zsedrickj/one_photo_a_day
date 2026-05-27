@@ -169,15 +169,6 @@
         📷
       </button>
 
-      <button
-        type="button"
-        class="p-1.5 border-2 border-ink-faint rounded-[2px] hover:border-primary transition opacity-50 cursor-not-allowed"
-        title="Emoji (coming soon)"
-        disabled
-      >
-        😊
-      </button>
-
       <input
         bind:this={fileInput}
         type="file"

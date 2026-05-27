@@ -50,7 +50,7 @@ export async function unfollow(userId) {
   }
 }
 
-export async function react(postId, isLike) {
+export async function react(postId, isLike, postOwnerId) {
   const current = get(reactionMap).get(postId) ?? null;
   const incoming = isLike ? "like" : "dislike";
   const next = current === incoming ? null : incoming;
@@ -78,6 +78,13 @@ export async function react(postId, isLike) {
         toggled: false,
         error: body.error ?? "Reaction failed",
       };
+    }
+
+    if (next !== null && postOwnerId != null) {
+      followMap.update((m) => {
+        if (!m.get(postOwnerId)) m.set(postOwnerId, true);
+        return m;
+      });
     }
 
     return { ok: true, toggled: next === null };
