@@ -75,7 +75,7 @@
     form.append("is_public", "true");
 
     const { data, error } = await createPost(form, get(token));
-
+    console.log("createPost response:", data);
     submitting = false;
 
     if (error) {

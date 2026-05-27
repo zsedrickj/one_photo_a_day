@@ -66,3 +66,4 @@ export const reactToPost = (postId, isLike, token) =>
   apiPost(`/posts/${postId}/react`, { is_like: isLike }, { token });
 export const unfollowUser = (userId, token) =>
   apiFetch(`/users/${userId}/unfollow`, { method: "POST", token });
+export const getPost = (postId, token) => apiGet(`/posts/${postId}`, { token });

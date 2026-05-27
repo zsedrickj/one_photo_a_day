@@ -7,9 +7,10 @@
   import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
   import { getFeed } from "$lib/api/client.js";
   import { userPostedToday } from "$lib/utils/date.js";
-  import { seedReaction } from "$lib/stores/interaction.js"; //
+  import { seedReaction } from "$lib/stores/interaction.js";
   import { token } from "$lib/stores/auth.js";
   import { get } from "svelte/store";
+
   let posts = $state([]);
   let loading = $state(true);
   let error = $state("");
@@ -20,18 +21,62 @@
   );
 
   async function loadFeed() {
-    const { data, error: err } = await getFeed(get(token)); // UPDATED
+    const { data, error: err } = await getFeed(get(token));
     if (err) error = err;
     else {
       error = "";
       posts = data ?? [];
-
       posts.forEach((post) => {
-        if (post.my_reaction) {
-          seedReaction(post.id, post.my_reaction);
-        }
+        if (post.my_reaction) seedReaction(post.id, post.my_reaction);
       });
     }
+  }
+
+  function pollUntilImageReady(postId, intervalMs = 4000, maxAttempts = 15) {
+    let attempts = 0;
+    const timer = setInterval(async () => {
+      attempts++;
+      console.log(`[poll] attempt ${attempts} for post ${postId}`);
+
+      const { data } = await getFeed(get(token));
+      if (!data) return;
+
+      const found = data.find((p) => p.id === postId);
+      console.log(`[poll] found in feed:`, found);
+
+      if (found?.image_url) {
+        posts = data;
+        clearInterval(timer);
+      }
+
+      if (attempts >= maxAttempts) {
+        console.log(`[poll] max attempts reached, giving up`);
+        clearInterval(timer);
+      }
+    }, intervalMs);
+  }
+
+  function handlePosted(newPost) {
+    console.log("handlePosted called with:", newPost);
+
+    const postId = newPost.post_id;
+
+    const placeholder = {
+      id: postId,
+      image_url: null,
+      title: "",
+      author_username: $currentUser?.username,
+      author_avatar: $currentUser?.avatar_url,
+      user_id: $currentUser?.id,
+      likes_count: 0,
+      dislikes_count: 0,
+      my_reaction: null,
+      is_public: true,
+      created_at: new Date().toISOString(),
+    };
+
+    posts = [placeholder, ...posts];
+    pollUntilImageReady(postId);
   }
 
   onMount(async () => {
@@ -90,7 +135,7 @@
       <div class="max-w-5xl mx-auto px-4 mb-6">
         <PostComposer
           {postedToday}
-          onPosted={loadFeed}
+          onPosted={handlePosted}
           onLoginRequired={() => (showAuthModal = true)}
         />
       </div>
