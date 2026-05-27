@@ -3,9 +3,11 @@ export const BASE_URL =
 
 export function imageUrl(relativePath) {
   if (!relativePath) return null;
+  if (relativePath.startsWith("blob:") || relativePath.startsWith("http")) {
+    return relativePath;
+  }
   return `${BASE_URL}${relativePath}`;
 }
-
 export async function apiFetch(path, options = {}) {
   const { token, headers: extraHeaders, ...rest } = options;
 

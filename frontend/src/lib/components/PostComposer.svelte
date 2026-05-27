@@ -97,10 +97,16 @@
     postedTodayLocked = true;
     const savedTitle = check.title;
     const savedPublic = isPublic;
+    const savedPreview = imagePreview; // ← i-save bago i-revoke
     text = "";
     removeImage();
     isPublic = true;
-    onPosted({ ...data, title: savedTitle, is_public: savedPublic });
+    onPosted({
+      ...data,
+      title: savedTitle,
+      is_public: savedPublic,
+      image_url: savedPreview,
+    });
   }
 
   function handleKeydown(e) {
