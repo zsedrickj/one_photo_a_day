@@ -82,10 +82,12 @@
             </svg>
           </div>
         {:else if errorMsg}
-          <p class="font-mono text-xs text-accent text-center py-6">{errorMsg}</p>
+          <p class="font-mono text-xs text-accent text-center py-6">
+            {errorMsg}
+          </p>
         {:else if followers.length === 0}
           <p class="font-mono text-xs text-ink-muted text-center py-6">
-            Walang followers pa.
+            No followers yet.
           </p>
         {:else}
           <ul class="flex flex-col gap-1">

@@ -36,13 +36,11 @@
     let attempts = 0;
     const timer = setInterval(async () => {
       attempts++;
-      console.log(`[poll] attempt ${attempts} for post ${postId}`);
 
       const { data } = await getFeed(get(token));
       if (!data) return;
 
       const found = data.find((p) => p.id === postId);
-      console.log(`[poll] found in feed:`, found);
 
       if (found?.image_url) {
         posts = data;
@@ -50,28 +48,25 @@
       }
 
       if (attempts >= maxAttempts) {
-        console.log(`[poll] max attempts reached, giving up`);
         clearInterval(timer);
       }
     }, intervalMs);
   }
 
   function handlePosted(newPost) {
-    console.log("handlePosted called with:", newPost);
-
     const postId = newPost.post_id;
 
     const placeholder = {
       id: postId,
       image_url: null,
-      title: "",
+      title: newPost.title ?? "",
       author_username: $currentUser?.username,
       author_avatar: $currentUser?.avatar_url,
       user_id: $currentUser?.id,
       likes_count: 0,
       dislikes_count: 0,
       my_reaction: null,
-      is_public: true,
+      is_public: newPost.is_public ?? true,
       created_at: new Date().toISOString(),
     };
 

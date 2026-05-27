@@ -3,20 +3,40 @@ package models
 import "time"
 
 type Post struct {
-    ID            int       `db:"id"             json:"id"`
-    UserID        int       `db:"user_id"        json:"user_id"`
-    ImageURL      string    `db:"image_url"      json:"image_url"`
-    Title         string    `db:"title"          json:"title"`
-    IsPublic      bool      `db:"is_public"      json:"is_public"`
-    LikesCount    int       `db:"likes_count"    json:"likes_count"`
-    DislikesCount int       `db:"dislikes_count" json:"dislikes_count"`
-    CreatedAt *time.Time `db:"created_at" json:"created_at"`
-    UpdatedAt *time.Time `db:"updated_at" json:"updated_at"`
+	ID            int        `gorm:"primaryKey" json:"id"`
+	UserID        int        `gorm:"column:user_id;index" json:"user_id"`
+	ImageURL      string     `gorm:"column:image_url" json:"image_url"`
+	Title         string     `json:"title"`
+	IsPublic      bool       `gorm:"column:is_public" json:"is_public"`
+	LikesCount    int        `gorm:"column:likes_count" json:"likes_count"`
+	DislikesCount int        `gorm:"column:dislikes_count" json:"dislikes_count"`
+	CreatedAt     *time.Time `json:"created_at"`
+	UpdatedAt     *time.Time `json:"updated_at"`
 
-    MyReaction *string `db:"my_reaction" json:"my_reaction"`
+	MyReaction *string `gorm:"-" json:"my_reaction"`
 
-
-    // Joined fields
-    AuthorUsername string `db:"author_username" json:"author_username,omitempty"`
-    AuthorAvatar   string `db:"author_avatar"   json:"author_avatar,omitempty"`
+	AuthorUsername string `gorm:"-" json:"author_username,omitempty"`
+	AuthorAvatar   string `gorm:"-" json:"author_avatar,omitempty"`
 }
+
+func (Post) TableName() string { return "posts" }
+
+type Reaction struct {
+	ID        int       `gorm:"primaryKey" json:"id"`
+	UserID    int       `gorm:"column:user_id;uniqueIndex:idx_user_post"`
+	PostID    int       `gorm:"column:post_id;uniqueIndex:idx_user_post"`
+	IsLike    bool      `gorm:"column:is_like"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (Reaction) TableName() string { return "reactions" }
+
+type Follow struct {
+	FollowerID  int       `gorm:"column:follower_id;primaryKey"`
+	FollowingID int       `gorm:"column:following_id;primaryKey"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (Follow) TableName() string { return "follows" }

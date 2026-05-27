@@ -25,6 +25,12 @@
 
 <svelte:head>
   <title>{profile?.username ?? "Profile"} — One Photo a Day</title>
+  <meta
+    name="description"
+    content={profile
+      ? `${profile.username}'s profile on One Photo a Day — recent and top photos.`
+      : "User profile on One Photo a Day."}
+  />
 </svelte:head>
 
 <Navbar onLoginClick={() => (showAuthModal = true)}></Navbar>

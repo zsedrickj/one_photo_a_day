@@ -1,47 +1,51 @@
 package handlers
 
 import (
-	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
-	"time"
+
+	"backend/services"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
-	"golang.org/x/crypto/bcrypt"
-
-	"backend/config"
-	"backend/database"
-	"backend/middleware"
-	"backend/models"
-	"backend/pipeline"
 )
 
-// POST /api/register
-func Register(cfg *config.Config) gin.HandlerFunc {
-	return func(c *gin.Context) {
+var (
+	emailRegex    = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
+	usernameRegex = regexp.MustCompile(`^[a-zA-Z0-9_]{3,30}$`)
+)
 
-		// -------------------------
-		// INPUTS (FORM DATA)
-		// -------------------------
-		username := c.PostForm("username")
-		email := c.PostForm("email")
+func Register(deps *Dependencies) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		username := strings.TrimSpace(c.PostForm("username"))
+		email := strings.TrimSpace(c.PostForm("email"))
 		password := c.PostForm("password")
 
 		if username == "" || email == "" || password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "username, email, and password are required",
-			})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "username, email, and password are required"})
+			return
+		}
+		if !usernameRegex.MatchString(username) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "username must be 3–30 characters and contain only letters, numbers, or underscores"})
+			return
+		}
+		if !emailRegex.MatchString(email) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid email address"})
+			return
+		}
+		if len(password) < 8 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "password must be at least 8 characters"})
+			return
+		}
+		if len(password) > 72 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "password must not exceed 72 characters"})
 			return
 		}
 
-		// -------------------------
-		// AVATAR (OPTIONAL)
-		// -------------------------
 		avatarURL := ""
+		tmpPath := ""
 
 		avatarFile, formErr := c.FormFile("avatar")
 		if formErr == nil {
@@ -49,115 +53,46 @@ func Register(cfg *config.Config) gin.HandlerFunc {
 			switch ext {
 			case ".jpg", ".jpeg", ".png", ".gif", ".webp":
 			default:
-				c.JSON(http.StatusBadRequest, gin.H{
-					"error": "avatar must be JPG, PNG, GIF, or WebP (not HEIC)",
-				})
+				c.JSON(http.StatusBadRequest, gin.H{"error": "avatar must be JPG, PNG, GIF, or WebP (not HEIC)"})
 				return
 			}
 
-			if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "failed to prepare upload directory",
-				})
-				return
-			}
-
-			tmpPath := filepath.Join(cfg.UploadDir, "tmp_"+avatarFile.Filename)
-
+			tmpPath = filepath.Join(deps.Cfg.UploadDir, "tmp_"+avatarFile.Filename)
 			if err := c.SaveUploadedFile(avatarFile, tmpPath); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "failed to save avatar",
-				})
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save avatar"})
 				return
 			}
 
-			processedDir := cfg.ProcessedDir()
-			if err := os.MkdirAll(processedDir, 0755); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "failed to prepare avatar directory",
-				})
-				return
-			}
-
-			avatarName := "avatar_" + username
-			var processErr error
-			avatarURL, processErr = pipeline.ProcessImage(tmpPath, processedDir, avatarName)
-			_ = os.Remove(tmpPath)
-
-			if processErr != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "failed to process avatar: " + processErr.Error(),
-				})
-				return
-			}
-
-			if _, err := os.Stat(filepath.Join(processedDir, avatarName+".png")); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "avatar file was not saved",
-				})
+			var err error
+			avatarURL, err = deps.Auth.ProcessAvatar(tmpPath, username)
+			tmpPath = ""
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process avatar: " + err.Error()})
 				return
 			}
 		}
 
-		// -------------------------
-		// PASSWORD HASH
-		// -------------------------
-		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		hash, err := services.HashPassword(password)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "password hashing failed",
-			})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "password hashing failed"})
 			return
 		}
 
-		// -------------------------
-		// INSERT USER (FIXED TIME ISSUE)
-		// -------------------------
-		var user models.User
-
-		err = database.DB.Get(&user, `
-			INSERT INTO users (
-				username,
-				email,
-				password_hash,
-				avatar_url,
-				created_at,
-				updated_at
-			)
-			VALUES ($1, $2, $3, $4, NOW(), NOW())
-			RETURNING id, username, email, avatar_url, created_at, updated_at
-		`, username, email, string(hash), avatarURL)
-
+		user, err := deps.Auth.Register(services.RegisterInput{
+			Username:     username,
+			Email:        email,
+			PasswordHash: string(hash),
+			AvatarURL:    avatarURL,
+		})
 		if err != nil {
-			if avatarURL != "" {
-				_ = os.Remove(filepath.Join(cfg.ProcessedDir(), "avatar_"+username+".png"))
-			}
-
-			// -------------------------
-			// DUPLICATE USER CHECK
-			// -------------------------
-			if strings.Contains(err.Error(), "duplicate key") &&
-				(strings.Contains(err.Error(), "users_username_key") ||
-					strings.Contains(err.Error(), "users_email_key")) {
-
-				c.JSON(http.StatusConflict, gin.H{
-					"error": "username or email already taken",
-				})
+			if err == services.ErrConflict {
+				c.JSON(http.StatusConflict, gin.H{"error": "username or email already taken"})
 				return
 			}
-
-			// -------------------------
-			// OTHER ERRORS (REAL DEBUG)
-			// -------------------------
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": err.Error(),
-			})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 
-		// -------------------------
-		// SUCCESS RESPONSE
-		// -------------------------
 		c.JSON(http.StatusCreated, gin.H{
 			"message": "user registered successfully",
 			"user":    user,
@@ -165,74 +100,63 @@ func Register(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
-// POST /api/login
-func Login(cfg *config.Config) gin.HandlerFunc {
-    return func(c *gin.Context) {
-        var body struct {
-            Email    string `json:"email"`
-            Password string `json:"password"`
-        }
-        if err := c.ShouldBindJSON(&body); err != nil {
-            c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
-            return
-        }
+func Login(deps *Dependencies) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+			return
+		}
 
-        var user models.User
-        err := database.DB.QueryRowx(
-            `SELECT id, username, email, password_hash, avatar_url, created_at, updated_at
-             FROM users WHERE email = $1`, body.Email,
-        ).StructScan(&user)
-        if err != nil {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-            return
-        }
+		body.Email = strings.TrimSpace(body.Email)
+		if body.Email == "" || body.Password == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "email and password are required"})
+			return
+		}
+		if !emailRegex.MatchString(body.Email) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid email address"})
+			return
+		}
+		if len(body.Password) < 8 {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+			return
+		}
 
-        if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(body.Password)); err != nil {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-            return
-        }
+		user, token, err := deps.Auth.Login(body.Email, body.Password)
+		if err != nil {
+			if err == services.ErrUnauthorized {
+				c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
 
-        token, err := generateToken(user.ID, user.Username, cfg.JWTSecret)
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "token generation failed"})
-            return
-        }
-
-        c.JSON(http.StatusOK, gin.H{"token": token, "user": user})
-    }
+		c.JSON(http.StatusOK, gin.H{"token": token, "user": user})
+	}
 }
 
-func generateToken(userID int, username, secret string) (string, error) {
-    claims := middleware.Claims{
-        UserID:   userID,
-        Username: username,
-        RegisteredClaims: jwt.RegisteredClaims{
-            ExpiresAt: jwt.NewNumericDate(time.Now().Add(72 * time.Hour)),
-            IssuedAt:  jwt.NewNumericDate(time.Now()),
-        },
-    }
-    token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-    return token.SignedString([]byte(secret))
-}
+func Unfollow(deps *Dependencies) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		followerID := c.GetInt("user_id")
+		followingID, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+			return
+		}
 
-// POST /api/users/:id/unfollow
-func Unfollow() gin.HandlerFunc {
-    return func(c *gin.Context) {
-        followerID := c.GetInt("user_id")
-        followingID, err := strconv.Atoi(c.Param("id"))
-        if err != nil {
-            c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
-            return
-        }
+		if err := deps.Auth.Unfollow(followerID, followingID); err != nil {
+			if err == services.ErrCannotUnfollow {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "you cannot unfollow yourself"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "unfollow failed"})
+			return
+		}
 
-        _, err = database.DB.Exec(
-            `DELETE FROM follows WHERE follower_id = $1 AND following_id = $2`,
-            followerID, followingID,
-        )
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "unfollow failed"})
-            return
-        }
-        c.JSON(http.StatusOK, gin.H{"message": fmt.Sprintf("unfollowed user %d", followingID)})
-    }
+		c.JSON(http.StatusOK, gin.H{"message": "unfollowed user " + strconv.Itoa(followingID)})
+	}
 }

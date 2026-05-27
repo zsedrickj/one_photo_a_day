@@ -1,25 +1,26 @@
 <script>
   import { login } from "$lib/stores/auth.js";
-  import { loginUser, registerUser, imageUrl } from "$lib/api/client.js";
+  import { loginUser, registerUser } from "$lib/api/client.js";
+  import {
+    validateLogin,
+    validateRegister,
+    LIMITS,
+  } from "$lib/utils/validation.js";
 
-  // ─── Props ────────────────────────────────────────────────────────────────
   const { open = false, onClose = () => {} } = $props();
 
-  // ─── UI state ─────────────────────────────────────────────────────────────
-  let tab = $state("login"); // 'login' | 'register'
+  let tab = $state("login");
   let loading = $state(false);
   let errorMsg = $state("");
   let successMsg = $state("");
 
-  // Login fields
   let loginEmail = $state("");
   let loginPassword = $state("");
 
-  // Register fields
   let regUsername = $state("");
   let regEmail = $state("");
   let regPassword = $state("");
-  let regAvatar = $state(null); // File object
+  let regAvatar = $state(null);
   let avatarPreview = $state("");
 
   function switchTab(t) {
@@ -31,28 +32,44 @@
   function handleAvatarChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const check = validateRegister({
+      username: regUsername || "abc",
+      email: regEmail || "a@b.co",
+      password: regPassword || "password1",
+      avatarFile: file,
+    });
+    if (!check.ok && check.error.includes("Avatar")) {
+      errorMsg = check.error;
+      return;
+    }
+
     regAvatar = file;
     avatarPreview = URL.createObjectURL(file);
+    errorMsg = "";
   }
 
   function handleBackdrop(e) {
     if (e.target === e.currentTarget) onClose();
   }
 
-  // ─── Login submit ─────────────────────────────────────────────────────────
   async function handleLogin() {
-    if (!loginEmail || !loginPassword) {
-      errorMsg = "Punan ang email at password.";
+    const check = validateLogin(loginEmail, loginPassword);
+    if (!check.ok) {
+      errorMsg = check.error;
       return;
     }
+
     loading = true;
     errorMsg = "";
 
-    const { data, error } = await loginUser(loginEmail, loginPassword);
+    const { data, error } = await loginUser(check.email, check.password);
 
     if (error) {
       errorMsg =
-        error === "invalid credentials" ? "Mali ang email o password." : error;
+        error === "invalid credentials"
+          ? "Invalid email or password."
+          : error;
       loading = false;
       return;
     }
@@ -62,10 +79,15 @@
     onClose();
   }
 
-  // ─── Register submit ──────────────────────────────────────────────────────
   async function handleRegister() {
-    if (!regUsername || !regEmail || !regPassword) {
-      errorMsg = "Punan ang lahat ng required fields.";
+    const check = validateRegister({
+      username: regUsername,
+      email: regEmail,
+      password: regPassword,
+      avatarFile: regAvatar,
+    });
+    if (!check.ok) {
+      errorMsg = check.error;
       return;
     }
 
@@ -73,49 +95,53 @@
     errorMsg = "";
 
     const form = new FormData();
-    form.append("username", regUsername);
-    form.append("email", regEmail);
-    form.append("password", regPassword);
+    form.append("username", check.username);
+    form.append("email", check.email);
+    form.append("password", check.password);
     if (regAvatar) form.append("avatar", regAvatar);
 
-    const { data, error } = await registerUser(form);
+    const { error } = await registerUser(form);
 
     if (error) {
       errorMsg = error.includes("already taken")
-        ? "Username o email ay ginagamit na."
-        : error.includes("HEIC")
-          ? "JPG o PNG lang ang avatar (hindi HEIC mula sa iPhone)."
+        ? "Username or email is already taken."
+        : error.includes("HEIC") || error.includes("avatar must")
+          ? error
           : error;
       loading = false;
       return;
     }
 
-    // Auto-login after register
     const { data: loginData, error: loginErr } = await loginUser(
-      regEmail,
-      regPassword,
+      check.email,
+      check.password,
     );
     if (!loginErr) {
       login(loginData.token, loginData.user);
       onClose();
     } else {
-      successMsg = "Account created! Mag-login ka na.";
+      successMsg = "Account created! Please sign in.";
       switchTab("login");
+      loginEmail = check.email;
     }
 
     loading = false;
   }
 
-  // Close on Escape key
   function handleKeydown(e) {
     if (e.key === "Escape") onClose();
   }
 </script>
 
+<svelte:head>
+  {#if open}
+    <meta name="robots" content="noindex" />
+  {/if}
+</svelte:head>
+
 <svelte:window onkeydown={handleKeydown} />
 
 {#if open}
-  <!-- Backdrop -->
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
@@ -125,13 +151,12 @@
     aria-label="Authentication"
     onclick={handleBackdrop}
   >
-    <!-- Modal card -->
     <div
       class="w-full max-w-sm bg-surface border-2 border-ink shadow-[4px_4px_0_0_#1E293B] rounded-[2px] overflow-hidden"
     >
-      <!-- Header -->
       <div class="flex border-b-2 border-ink">
         <button
+          type="button"
           class="flex-1 py-3 font-mono text-sm font-medium transition-colors duration-150
             {tab === 'login'
             ? 'bg-ink text-white'
@@ -141,6 +166,7 @@
           Sign in
         </button>
         <button
+          type="button"
           class="flex-1 py-3 font-mono text-sm font-medium transition-colors duration-150
             {tab === 'register'
             ? 'bg-ink text-white'
@@ -151,17 +177,15 @@
         </button>
       </div>
 
-      <!-- Body -->
       <div class="p-6 flex flex-col gap-4">
-        <!-- Wordmark -->
         <p class="font-display text-2xl text-ink text-center leading-tight">
           one photo<span class="text-primary">.</span>
         </p>
 
-        <!-- Error / success -->
         {#if errorMsg}
           <p
             class="font-mono text-xs text-accent bg-accent/10 border border-accent/30 rounded-[2px] px-3 py-2"
+            role="alert"
           >
             {errorMsg}
           </p>
@@ -174,7 +198,6 @@
           </p>
         {/if}
 
-        <!-- ── LOGIN FORM ── -->
         {#if tab === "login"}
           <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
@@ -188,6 +211,7 @@
                 id="login-email"
                 type="email"
                 autocomplete="email"
+                required
                 placeholder="juan@example.com"
                 class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
                 bind:value={loginEmail}
@@ -206,6 +230,8 @@
                 id="login-password"
                 type="password"
                 autocomplete="current-password"
+                required
+                minlength={LIMITS.passwordMin}
                 placeholder="••••••••"
                 class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
                 bind:value={loginPassword}
@@ -214,42 +240,23 @@
             </div>
 
             <button
-              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-x-0 disabled:translate-y-0 disabled:shadow-[2px_2px_0_0_#1E293B] flex items-center justify-center gap-2"
+              type="button"
+              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all duration-150 disabled:opacity-50"
               disabled={loading}
               onclick={handleLogin}
             >
-              {#if loading}
-                <svg
-                  class="w-4 h-4 animate-spin"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    d="M8 2a6 6 0 100 12A6 6 0 008 2z"
-                    stroke-dasharray="20"
-                    stroke-dashoffset="5"
-                  />
-                </svg>
-              {/if}
               {loading ? "Signing in…" : "Sign in"}
             </button>
           </div>
-
-          <!-- ── REGISTER FORM ── -->
         {:else}
           <div class="flex flex-col gap-3">
-            <!-- Avatar picker -->
             <div class="flex flex-col gap-1">
-              <!-- svelte-ignore a11y_label_has_associated_control -->
-              <label
+              <span
                 class="font-mono text-[10px] uppercase tracking-widest text-ink-muted"
               >
                 Avatar <span class="normal-case">(optional)</span>
-              </label>
+              </span>
               <label class="flex items-center gap-3 cursor-pointer group">
-                <!-- Preview -->
                 <div
                   class="w-14 h-14 rounded-[2px] border-2 border-ink-faint group-hover:border-primary transition-colors overflow-hidden flex items-center justify-center bg-background shrink-0"
                 >
@@ -266,6 +273,7 @@
                       fill="none"
                       stroke="currentColor"
                       stroke-width="1.5"
+                      aria-hidden="true"
                     >
                       <circle cx="12" cy="8" r="4" />
                       <path d="M4 20c0-4 3.582-7 8-7s8 3 8 7" />
@@ -297,6 +305,11 @@
                 id="reg-username"
                 type="text"
                 autocomplete="username"
+                required
+                minlength={LIMITS.usernameMin}
+                maxlength={LIMITS.usernameMax}
+                pattern="[a-zA-Z0-9_]{3,30}"
+                title="3–30 characters: letters, numbers, underscore"
                 placeholder="juandelacruz"
                 class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
                 bind:value={regUsername}
@@ -314,6 +327,7 @@
                 id="reg-email"
                 type="email"
                 autocomplete="email"
+                required
                 placeholder="juan@example.com"
                 class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
                 bind:value={regEmail}
@@ -331,37 +345,29 @@
                 id="reg-password"
                 type="password"
                 autocomplete="new-password"
+                required
+                minlength={LIMITS.passwordMin}
+                maxlength={LIMITS.passwordMax}
                 placeholder="••••••••"
                 class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
                 bind:value={regPassword}
               />
+              <p class="font-mono text-[10px] text-ink-muted">
+                At least {LIMITS.passwordMin} characters.
+              </p>
             </div>
 
             <button
-              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-x-0 disabled:translate-y-0 disabled:shadow-[2px_2px_0_0_#1E293B] flex items-center justify-center gap-2"
+              type="button"
+              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150 disabled:opacity-50"
               disabled={loading}
               onclick={handleRegister}
             >
-              {#if loading}
-                <svg
-                  class="w-4 h-4 animate-spin"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    d="M8 2a6 6 0 100 12A6 6 0 008 2z"
-                    stroke-dasharray="20"
-                    stroke-dashoffset="5"
-                  />
-                </svg>
-              {/if}
               {loading ? "Creating account…" : "Create account"}
             </button>
 
             <p class="font-mono text-[10px] text-ink-muted text-center">
-              Ang avatar mo ay ia-auto-process sa 16 colors.
+              Avatars are processed to 16 colors (PNG).
             </p>
           </div>
         {/if}

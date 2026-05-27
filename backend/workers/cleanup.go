@@ -3,28 +3,25 @@ package workers
 import (
 	"log"
 
+	"backend/services"
+
 	"github.com/robfig/cron/v3"
-	"backend/database"
 )
 
-func StartCleanupWorker() {
-    c := cron.New()
+func StartCleanupWorker(postSvc *services.PostService) {
+	c := cron.New()
 
-    // Run every hour
-    c.AddFunc("@hourly", func() {
-        result, err := database.DB.Exec(
-            `DELETE FROM posts WHERE created_at < NOW() - INTERVAL '7 days'`,
-        )
-        if err != nil {
-            log.Printf("[cleanup] Error deleting old posts: %v", err)
-            return
-        }
-        rows, _ := result.RowsAffected()
-        if rows > 0 {
-            log.Printf("[cleanup] Deleted %d expired posts.", rows)
-        }
-    })
+	c.AddFunc("@hourly", func() {
+		rows, err := postSvc.DeleteExpiredPosts()
+		if err != nil {
+			log.Printf("[cleanup] Error deleting old posts: %v", err)
+			return
+		}
+		if rows > 0 {
+			log.Printf("[cleanup] Deleted %d expired posts.", rows)
+		}
+	})
 
-    c.Start()
-    log.Println("Cleanup worker started (runs every hour).")
+	c.Start()
+	log.Println("Cleanup worker started (runs every hour).")
 }
