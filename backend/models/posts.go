@@ -1,22 +1,27 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type Post struct {
-	ID            int        `gorm:"primaryKey" json:"id"`
-	UserID        int        `gorm:"column:user_id;index" json:"user_id"`
-	ImageURL      string     `gorm:"column:image_url" json:"image_url"`
-	Title         string     `json:"title"`
-	IsPublic      bool       `gorm:"column:is_public" json:"is_public"`
-	LikesCount    int        `gorm:"column:likes_count" json:"likes_count"`
-	DislikesCount int        `gorm:"column:dislikes_count" json:"dislikes_count"`
-	CreatedAt     *time.Time `json:"created_at"`
-	UpdatedAt     *time.Time `json:"updated_at"`
+	ID            int            `gorm:"primaryKey" json:"id"`
+	DeletedAt     gorm.DeletedAt `gorm:"column:deleted_at;index" json:"-"`
+	UserID        int            `gorm:"column:user_id;index" json:"user_id"`
+	ImageURL      string         `gorm:"column:image_url" json:"image_url"`
+	Title         string         `json:"title"`
+	IsPublic      bool           `gorm:"column:is_public" json:"is_public"`
+	LikesCount    int            `gorm:"column:likes_count" json:"likes_count"`
+	DislikesCount int            `gorm:"column:dislikes_count" json:"dislikes_count"`
+	CreatedAt     *time.Time     `json:"created_at"`
+	UpdatedAt     *time.Time     `json:"updated_at"`
 
-	MyReaction *string `gorm:"column:my_reaction;-:migration" json:"my_reaction"`
-
-	AuthorUsername string `gorm:"column:author_username;->;-:migration" json:"author_username,omitempty"`
-	AuthorAvatar   string `gorm:"column:author_avatar;->;-:migration" json:"author_avatar,omitempty"`
+	// virtual fields — ignored by GORM ORM, populated manually via raw scan
+	MyReaction     *string `gorm:"-" json:"my_reaction"`
+	AuthorUsername string  `gorm:"-" json:"author_username,omitempty"`
+	AuthorAvatar   string  `gorm:"-" json:"author_avatar,omitempty"`
 }
 
 func (Post) TableName() string { return "posts" }

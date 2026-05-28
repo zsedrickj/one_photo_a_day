@@ -10,6 +10,26 @@ import (
 	"gorm.io/gorm"
 )
 
+// postRow is used only for scanning raw SQL results that include
+// joined/computed fields not present on the posts table.
+type postRow struct {
+	models.Post
+	AuthorUsername string  `gorm:"column:author_username"`
+	AuthorAvatar   string  `gorm:"column:author_avatar"`
+	MyReaction     *string `gorm:"column:my_reaction"`
+}
+
+func rowsToPosts(rows []postRow) []models.Post {
+	posts := make([]models.Post, len(rows))
+	for i, r := range rows {
+		posts[i] = r.Post
+		posts[i].AuthorUsername = r.AuthorUsername
+		posts[i].AuthorAvatar = r.AuthorAvatar
+		posts[i].MyReaction = r.MyReaction
+	}
+	return posts
+}
+
 type PostRepository struct {
 	db *gorm.DB
 }
@@ -37,7 +57,7 @@ func (r *PostRepository) CountByUser(userID int) (int64, error) {
 }
 
 func (r *PostRepository) Create(post *models.Post) error {
-	return r.db.Create(post).Error
+	return r.db.Select("UserID", "ImageURL", "Title", "IsPublic").Create(post).Error
 }
 
 func (r *PostRepository) UpdateImageURL(postID int, imageURL string) error {
@@ -58,7 +78,7 @@ func (r *PostRepository) GetOwnerID(postID int) (int, error) {
 }
 
 func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
-	var posts []models.Post
+	var rows []postRow
 	fmt.Println("GetFeed viewerID:", viewerID)
 	err := r.db.Raw(`
 		SELECT
@@ -81,15 +101,15 @@ func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
 		FROM posts p
 		JOIN users u ON u.id = p.user_id
 		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
-		WHERE p.is_public = true
+		WHERE p.is_public = true AND p.deleted_at IS NULL
 		ORDER BY p.created_at DESC
 		LIMIT 50
-	`, viewerID).Scan(&posts).Error
-	return posts, err
+	`, viewerID).Scan(&rows).Error
+	return rowsToPosts(rows), err
 }
 
 func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit int, viewerID int) ([]models.Post, error) {
-	var posts []models.Post
+	var rows []postRow
 	query := `
 		SELECT
 			p.id,
@@ -111,7 +131,7 @@ func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit 
 		FROM posts p
 		JOIN users u ON u.id = p.user_id
 		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
-		WHERE p.user_id = ?`
+		WHERE p.user_id = ? AND p.deleted_at IS NULL`
 
 	args := []interface{}{viewerID, userID}
 
@@ -122,12 +142,12 @@ func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit 
 	query += ` ORDER BY p.created_at DESC LIMIT ?`
 	args = append(args, limit)
 
-	err := r.db.Raw(query, args...).Scan(&posts).Error
-	return posts, err
+	err := r.db.Raw(query, args...).Scan(&rows).Error
+	return rowsToPosts(rows), err
 }
 
 func (r *PostRepository) GetTopByUser(userID int, limit int, viewerID int) ([]models.Post, error) {
-	var posts []models.Post
+	var rows []postRow
 	err := r.db.Raw(`
 		SELECT
 			p.id,
@@ -149,11 +169,11 @@ func (r *PostRepository) GetTopByUser(userID int, limit int, viewerID int) ([]mo
 		FROM posts p
 		JOIN users u ON u.id = p.user_id
 		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
-		WHERE p.user_id = ? AND p.is_public = true
+		WHERE p.user_id = ? AND p.is_public = true AND p.deleted_at IS NULL
 		ORDER BY p.likes_count DESC
 		LIMIT ?
-	`, viewerID, userID, limit).Scan(&posts).Error
-	return posts, err
+	`, viewerID, userID, limit).Scan(&rows).Error
+	return rowsToPosts(rows), err
 }
 
 func (r *PostRepository) DeleteOlderThan(days int) (int64, error) {
