@@ -15,13 +15,33 @@
   let loading = $state(true);
   let error = $state("");
   let showAuthModal = $state(false);
+  let activeFilter = $state("all");
+
+  const FILTERS = [
+    { key: "all", label: "all" },
+    { key: "mine", label: "mine" },
+    { key: "liked", label: "top liked" },
+  ];
 
   const postedToday = $derived(
     $currentUser ? userPostedToday(posts, $currentUser.id) : false,
   );
 
+  const filteredPosts = $derived(() => {
+    if (activeFilter === "mine") {
+      return posts.filter((p) => p.user_id === $currentUser?.id);
+    }
+    if (activeFilter === "liked") {
+      return [...posts].sort(
+        (a, b) => (b.likes_count ?? 0) - (a.likes_count ?? 0),
+      );
+    }
+    return posts;
+  });
+
   async function loadFeed() {
     const { data, error: err } = await getFeed(get(token));
+    console.log(data);
     if (err) error = err;
     else {
       error = "";
@@ -135,6 +155,23 @@
         />
       </div>
     {/if}
-    <PostGrid {posts} mode="recent"></PostGrid>
+
+    <div class="max-w-5xl mx-auto px-4 mb-4 flex gap-2 flex-wrap">
+      {#each FILTERS as filter (filter.key)}
+        {#if filter.key !== "mine" || $isLoggedIn}
+          <button
+            class="font-mono text-xs px-3 py-1.5 rounded-full border transition-colors duration-150
+              {activeFilter === filter.key
+              ? 'bg-ink text-background border-ink'
+              : 'bg-transparent text-ink-muted border-ink-faint hover:border-ink-muted hover:text-ink'}"
+            onclick={() => (activeFilter = filter.key)}
+          >
+            {filter.label}
+          </button>
+        {/if}
+      {/each}
+    </div>
+
+    <PostGrid posts={filteredPosts()} mode="recent"></PostGrid>
   {/if}
 </main>
