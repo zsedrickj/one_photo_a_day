@@ -2,28 +2,44 @@
 package repositories_test
 
 import (
+	"fmt"
+	"os"
 	"testing"
 	"time"
 
 	"backend/models"
 	"backend/repositories"
 
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/assert"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
-	dsn := "host=localhost user=postgres password=didik123 dbname=one_photo_test port=5432 sslmode=disable"
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	assert.NoError(t, err)
+    // I-load ang .env file (dapat nasa root ng project)
+    err := godotenv.Load()
+    if err != nil {
+        t.Log("Error loading .env file, using system environment variables")
+    }
 
-	db.AutoMigrate(&models.Post{})
-	db.Exec("DELETE FROM posts")
+    // I-construct ang DSN gamit ang os.Getenv
+    dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+        os.Getenv("DB_HOST"),
+        os.Getenv("DB_USER"),
+        os.Getenv("DB_PASSWORD"),
+        os.Getenv("DB_NAME"),
+        os.Getenv("DB_PORT"),
+    )
 
-	return db
+    db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+    assert.NoError(t, err)
+
+    db.AutoMigrate(&models.Post{})
+    db.Exec("DELETE FROM posts")
+
+    return db
 }
-
 func TestDeleteOlderThan(t *testing.T) {
 	db := setupTestDB(t)
 	repo := repositories.NewPostRepository(db)
