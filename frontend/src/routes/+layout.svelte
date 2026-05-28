@@ -1,25 +1,32 @@
 <script>
   import "../app.css";
-  import favicon from "$lib/assets/favicon.svg";
+  import { onMount } from "svelte";
+  import { theme } from "$lib/stores/theme.js";
 
   let { children } = $props();
+
+  onMount(() => {
+    const stored = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    const initial = stored ?? (prefersDark ? "dark" : "light");
+    theme.set(initial);
+  });
 </script>
 
 <svelte:head>
-  <link rel="icon" href={favicon} />
-  <meta
-    name="description"
-    content="One Photo a Day — share a single 16-color photo every 24 hours. A minimalist, ephemeral photo community."
-  />
-  <meta name="robots" content="index, follow" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="One Photo a Day" />
-  <meta
-    property="og:description"
-    content="Share one hyper-optimized 16-color photo per day. Like, follow, and browse a curated stream."
-  />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="One Photo a Day" />
+  <script>
+    (function () {
+      const t = localStorage.getItem("theme");
+      const d =
+        t ??
+        (window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light");
+      document.documentElement.setAttribute("data-theme", d);
+    })();
+  </script>
 </svelte:head>
 
 {@render children()}
