@@ -63,6 +63,7 @@
 
     // STEP 4: backend sync
     const result = await react(postId, isLike, post.user_id);
+    console.log("React result:", result);
 
     if (!result.ok) {
       errorMap = { ...errorMap, [postId]: result.error };
@@ -104,8 +105,7 @@
   {:else}
     <div class={gridClass}>
       {#each posts as post (post.id)}
-        {@const myReaction =
-          $reactionMap.get(post.id) ?? post.my_reaction ?? null}
+        {@const myReaction = post.my_reaction ?? null}
         {@const isLoading = reactingId === post.id}
         {@const imgSrc = imageUrl(post.image_url)}
         {@const isOwnPost =

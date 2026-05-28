@@ -46,12 +46,12 @@ func (s *UserService) GetProfile(username string, requesterID int) (*models.User
 	}
 
 	includePrivate := requesterID == user.ID
-	recentPosts, err := s.posts.GetRecentByUser(user.ID, includePrivate, 2)
+	recentPosts, err := s.posts.GetRecentByUser(user.ID, includePrivate, 2, requesterID)
 	if err != nil {
 		return nil, err
 	}
 
-	topPosts, err := s.posts.GetTopByUser(user.ID, 5)
+topPosts, err := s.posts.GetTopByUser(user.ID, 5, requesterID)
 	if err != nil {
 		return nil, err
 	}

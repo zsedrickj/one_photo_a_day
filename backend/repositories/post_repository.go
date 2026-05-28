@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"backend/models"
@@ -58,6 +59,7 @@ func (r *PostRepository) GetOwnerID(postID int) (int, error) {
 
 func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
 	var posts []models.Post
+	fmt.Println("GetFeed viewerID:", viewerID)
 	err := r.db.Raw(`
 		SELECT
 			p.id,
@@ -86,22 +88,71 @@ func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
 	return posts, err
 }
 
-func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit int) ([]models.Post, error) {
+func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit int, viewerID int) ([]models.Post, error) {
 	var posts []models.Post
-	q := r.db.Where("user_id = ?", userID)
+	query := `
+		SELECT
+			p.id,
+			p.user_id,
+			p.image_url,
+			p.title,
+			p.is_public,
+			p.likes_count,
+			p.dislikes_count,
+			p.created_at,
+			p.updated_at,
+			u.username AS author_username,
+			u.avatar_url AS author_avatar,
+			CASE
+				WHEN r.is_like = true  THEN 'like'
+				WHEN r.is_like = false THEN 'dislike'
+				ELSE NULL
+			END AS my_reaction
+		FROM posts p
+		JOIN users u ON u.id = p.user_id
+		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
+		WHERE p.user_id = ?`
+
+	args := []interface{}{viewerID, userID}
+
 	if !includePrivate {
-		q = q.Where("is_public = ?", true)
+		query += ` AND p.is_public = true`
 	}
-	err := q.Order("created_at DESC").Limit(limit).Find(&posts).Error
+
+	query += ` ORDER BY p.created_at DESC LIMIT ?`
+	args = append(args, limit)
+
+	err := r.db.Raw(query, args...).Scan(&posts).Error
 	return posts, err
 }
 
-func (r *PostRepository) GetTopByUser(userID int, limit int) ([]models.Post, error) {
+func (r *PostRepository) GetTopByUser(userID int, limit int, viewerID int) ([]models.Post, error) {
 	var posts []models.Post
-	err := r.db.Where("user_id = ? AND is_public = ?", userID, true).
-		Order("likes_count DESC").
-		Limit(limit).
-		Find(&posts).Error
+	err := r.db.Raw(`
+		SELECT
+			p.id,
+			p.user_id,
+			p.image_url,
+			p.title,
+			p.is_public,
+			p.likes_count,
+			p.dislikes_count,
+			p.created_at,
+			p.updated_at,
+			u.username AS author_username,
+			u.avatar_url AS author_avatar,
+			CASE
+				WHEN r.is_like = true  THEN 'like'
+				WHEN r.is_like = false THEN 'dislike'
+				ELSE NULL
+			END AS my_reaction
+		FROM posts p
+		JOIN users u ON u.id = p.user_id
+		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
+		WHERE p.user_id = ? AND p.is_public = true
+		ORDER BY p.likes_count DESC
+		LIMIT ?
+	`, viewerID, userID, limit).Scan(&posts).Error
 	return posts, err
 }
 

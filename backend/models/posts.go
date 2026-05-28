@@ -13,7 +13,7 @@ type Post struct {
 	CreatedAt     *time.Time `json:"created_at"`
 	UpdatedAt     *time.Time `json:"updated_at"`
 
-	MyReaction *string `gorm:"-" json:"my_reaction"`
+	MyReaction *string `gorm:"column:my_reaction;-:migration" json:"my_reaction"`
 
 	AuthorUsername string `gorm:"column:author_username;->;-:migration" json:"author_username,omitempty"`
 	AuthorAvatar   string `gorm:"column:author_avatar;->;-:migration" json:"author_avatar,omitempty"`
