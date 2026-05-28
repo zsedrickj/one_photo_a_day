@@ -67,9 +67,7 @@
 
     if (error) {
       errorMsg =
-        error === "invalid credentials"
-          ? "Invalid email or password."
-          : error;
+        error === "invalid credentials" ? "Invalid email or password." : error;
       loading = false;
       return;
     }
@@ -152,14 +150,16 @@
     onclick={handleBackdrop}
   >
     <div
-      class="w-full max-w-sm bg-surface border-2 border-ink shadow-[4px_4px_0_0_#1E293B] rounded-[2px] overflow-hidden"
+      class="w-full max-w-sm bg-surface border-2 border-ink rounded-[2px] overflow-hidden"
+      style="box-shadow: 4px 4px 0 0 var(--color-ink)"
     >
+      <!-- ── Tab switcher ── -->
       <div class="flex border-b-2 border-ink">
         <button
           type="button"
           class="flex-1 py-3 font-mono text-sm font-medium transition-colors duration-150
             {tab === 'login'
-            ? 'bg-ink text-white'
+            ? 'bg-ink text-background'
             : 'bg-surface text-ink-muted hover:bg-background'}"
           onclick={() => switchTab("login")}
         >
@@ -169,7 +169,7 @@
           type="button"
           class="flex-1 py-3 font-mono text-sm font-medium transition-colors duration-150
             {tab === 'register'
-            ? 'bg-ink text-white'
+            ? 'bg-ink text-background'
             : 'bg-surface text-ink-muted hover:bg-background'}"
           onclick={() => switchTab("register")}
         >
@@ -213,7 +213,7 @@
                 autocomplete="email"
                 required
                 placeholder="juan@example.com"
-                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors placeholder:text-ink-muted/50"
                 bind:value={loginEmail}
                 onkeydown={(e) => e.key === "Enter" && handleLogin()}
               />
@@ -233,7 +233,7 @@
                 required
                 minlength={LIMITS.passwordMin}
                 placeholder="••••••••"
-                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors placeholder:text-ink-muted/50"
                 bind:value={loginPassword}
                 onkeydown={(e) => e.key === "Enter" && handleLogin()}
               />
@@ -241,7 +241,8 @@
 
             <button
               type="button"
-              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all duration-150 disabled:opacity-50"
+              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] hover:opacity-90 hover:translate-x-0.5 hover:translate-y-0.5 transition-all duration-150 disabled:opacity-50"
+              style="box-shadow: 2px 2px 0 0 var(--color-ink)"
               disabled={loading}
               onclick={handleLogin}
             >
@@ -308,10 +309,10 @@
                 required
                 minlength={LIMITS.usernameMin}
                 maxlength={LIMITS.usernameMax}
-                pattern="[a-zA-Z0-9_]{3,30}"
+                pattern="[a-zA-Z0-9_]{(3, 30)}"
                 title="3–30 characters: letters, numbers, underscore"
                 placeholder="juandelacruz"
-                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors placeholder:text-ink-muted/50"
                 bind:value={regUsername}
               />
             </div>
@@ -329,7 +330,7 @@
                 autocomplete="email"
                 required
                 placeholder="juan@example.com"
-                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors placeholder:text-ink-muted/50"
                 bind:value={regEmail}
               />
             </div>
@@ -349,7 +350,7 @@
                 minlength={LIMITS.passwordMin}
                 maxlength={LIMITS.passwordMax}
                 placeholder="••••••••"
-                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors placeholder:text-ink-muted/50"
                 bind:value={regPassword}
               />
               <p class="font-mono text-[10px] text-ink-muted">
@@ -359,7 +360,8 @@
 
             <button
               type="button"
-              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] shadow-[2px_2px_0_0_#1E293B] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150 disabled:opacity-50"
+              class="mt-1 w-full py-2.5 font-sans text-sm font-medium bg-primary text-white border-2 border-ink rounded-[2px] hover:opacity-90 hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150 disabled:opacity-50"
+              style="box-shadow: 2px 2px 0 0 var(--color-ink)"
               disabled={loading}
               onclick={handleRegister}
             >

@@ -169,13 +169,6 @@
                   href="/profile/{post.author_username}"
                   class="flex items-center gap-1.5 w-fit group/author"
                 >
-                  {#if post.author_avatar}
-                    <img
-                      src={imageUrl(post.author_avatar)}
-                      alt={post.author_username}
-                      class="w-5 h-5 rounded-[2px] pixelated border border-ink-faint object-cover"
-                    />
-                  {/if}
                   <span
                     class="font-mono text-xs text-ink-muted group-hover/author:text-primary transition-colors"
                   >
