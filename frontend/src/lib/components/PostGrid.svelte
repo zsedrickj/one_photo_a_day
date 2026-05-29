@@ -74,7 +74,7 @@
 
   const gridClass = $derived(
     isCompact
-      ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"
+      ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"
       : "grid grid-cols-1 md:grid-cols-2 gap-4",
   );
 
@@ -115,7 +115,7 @@
           class="group relative bg-surface border-2 border-ink rounded-[2px] shadow-card hover:shadow-card-hover hover:-translate-y-px transition-all duration-200 overflow-hidden flex flex-col"
         >
           <!-- Image -->
-          <div class="relative aspect-square bg-ink-faint overflow-hidden">
+          <div class="relative aspect-4/3 bg-ink-faint overflow-hidden">
             {#if imgSrc}
               <img
                 src={imgSrc}
