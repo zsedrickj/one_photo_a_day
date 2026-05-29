@@ -4,8 +4,9 @@
   import PostGrid from "$lib/components/PostGrid.svelte";
   import PostComposer from "$lib/components/PostComposer.svelte";
   import AuthModal from "$lib/components/AuthModal.svelte";
+  import SEO from "$lib/components/SEO.svelte";
   import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
-  import { getFeed, getPost } from "$lib/api/client.js";
+  import { getFeed } from "$lib/api/client.js";
   import { userPostedToday } from "$lib/utils/date.js";
   import { seedReaction } from "$lib/stores/interaction.js";
   import { token } from "$lib/stores/auth.js";
@@ -52,29 +53,18 @@
     }
   }
 
-  function pollUntilImageReady(postId, intervalMs = 1000, maxAttempts = 60) {
+  function pollUntilImageReady(postId, intervalMs = 4000, maxAttempts = 15) {
     let attempts = 0;
     const timer = setInterval(async () => {
       attempts++;
 
-      const { data } = await getPost(postId, get(token));
+      const { data } = await getFeed(get(token));
       if (!data) return;
 
-      posts = posts.map((post) => {
-        if (post.id !== postId) return post;
+      const found = data.find((p) => p.id === postId);
 
-        if (data.image_url && post.image_url?.startsWith("blob:")) {
-          URL.revokeObjectURL(post.image_url);
-        }
-
-        return {
-          ...post,
-          ...data,
-          image_url: data.image_url || post.image_url,
-        };
-      });
-
-      if (data.image_url) {
+      if (found?.image_url) {
+        posts = data;
         clearInterval(timer);
       }
 
@@ -89,7 +79,7 @@
 
     const placeholder = {
       id: postId,
-      image_url: newPost.image_url ?? null,
+      image_url: null,
       title: newPost.title ?? "",
       author_username: $currentUser?.username,
       author_avatar: $currentUser?.avatar_url,
@@ -111,13 +101,11 @@
   });
 </script>
 
-<svelte:head>
-  <title>One Photo a Day</title>
-  <meta
-    name="description"
-    content="A minimalist photo-a-day community. One image, 16 colors, every day."
-  />
-</svelte:head>
+<SEO
+  title="One Photo a Day"
+  description="A minimalist photo-a-day community. One image, 16 colors, every day."
+  url="https://yoursite.com"
+/>
 
 <Navbar onLoginClick={() => (showAuthModal = true)}></Navbar>
 

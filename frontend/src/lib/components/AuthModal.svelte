@@ -6,6 +6,7 @@
     validateRegister,
     LIMITS,
   } from "$lib/utils/validation.js";
+  import SEO from "$lib/components/SEO.svelte";
 
   const { open = false, onClose = () => {} } = $props();
 
@@ -131,11 +132,10 @@
   }
 </script>
 
-<svelte:head>
-  {#if open}
-    <meta name="robots" content="noindex" />
-  {/if}
-</svelte:head>
+<!-- Prevent search engines from indexing the page while modal is open -->
+{#if open}
+  <SEO noindex={true} />
+{/if}
 
 <svelte:window onkeydown={handleKeydown} />
 

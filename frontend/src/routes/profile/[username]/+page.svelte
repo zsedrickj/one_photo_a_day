@@ -5,6 +5,7 @@
   import ProfileHeader from "$lib/components/ProfileHeader.svelte";
   import PostGrid from "$lib/components/PostGrid.svelte";
   import AuthModal from "$lib/components/AuthModal.svelte";
+  import SEO from "$lib/components/SEO.svelte";
   import { getProfile } from "$lib/api/client.js";
   import { get } from "svelte/store";
   import { token } from "$lib/stores/auth.js";
@@ -23,15 +24,15 @@
   });
 </script>
 
-<svelte:head>
-  <title>{profile?.username ?? "Profile"} — One Photo a Day</title>
-  <meta
-    name="description"
-    content={profile
-      ? `${profile.username}'s profile on One Photo a Day — recent and top photos.`
-      : "User profile on One Photo a Day."}
-  />
-</svelte:head>
+<SEO
+  title={profile?.username ?? "Profile"}
+  description={profile
+    ? `${profile.username}'s photos on One Photo a Day.`
+    : "User profile on One Photo a Day."}
+  image={profile?.avatar_url ?? "/og-default.png"}
+  url="https://yoursite.com/profile/{profile?.username ?? ''}"
+  type="profile"
+/>
 
 <Navbar onLoginClick={() => (showAuthModal = true)}></Navbar>
 
