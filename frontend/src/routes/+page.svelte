@@ -94,23 +94,25 @@
   function handlePosted(newPost) {
     const postId = newPost.post_id;
 
-    const placeholder = {
-      id: postId,
-      image_url: null,
-      title: newPost.title ?? "",
-      author_username: $currentUser?.username,
-      author_avatar: $currentUser?.avatar_url,
-      author_timezone: $currentUser?.timezone,
-      user_id: $currentUser?.id,
-      likes_count: 0,
-      dislikes_count: 0,
-      my_reaction: null,
-      is_public: newPost.is_public ?? true,
-      created_at: new Date().toISOString(),
-    };
+    if (newPost.is_public) {
+      const placeholder = {
+        id: postId,
+        image_url: null,
+        title: newPost.title ?? "",
+        author_username: $currentUser?.username,
+        author_avatar: $currentUser?.avatar_url,
+        author_timezone: $currentUser?.timezone,
+        user_id: $currentUser?.id,
+        likes_count: 0,
+        dislikes_count: 0,
+        my_reaction: null,
+        is_public: true,
+        created_at: new Date().toISOString(),
+      };
 
-    posts = [placeholder, ...posts];
-    pollUntilImageReady(postId);
+      posts = [placeholder, ...posts];
+      pollUntilImageReady(postId);
+    }
   }
 
   onMount(async () => {

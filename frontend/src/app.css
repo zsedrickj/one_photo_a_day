@@ -34,22 +34,22 @@
 /* ─── Dark mode overrides ────────────────────── */
 [data-theme="dark"] {
   --color-primary: #5b8fd4;
-  --color-primary-50: #1a2540;
-  --color-primary-100: #1e2e52;
-  --color-primary-200: #2a3f6e;
+  --color-primary-50: #141d34;
+  --color-primary-100: #19223e;
+  --color-primary-200: #24345e;
   --color-primary-700: #93b8e8;
-  --color-background: #0d1117;
-  --color-surface: #161b22;
-  --color-ink: #e6edf3;
-  --color-ink-muted: #8b949e;
-  --color-ink-faint: #21262d;
+  --color-background: #070a12;
+  --color-surface: #121620;
+  --color-ink: #dce1ea;
+  --color-ink-muted: #7e8a96;
+  --color-ink-faint: #161b23;
   --color-accent: #f4724a;
   --color-success: #3fb950;
 
   --shadow-card:
-    0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+    0 1px 3px 0 rgba(0, 0, 0, 0.45), 0 1px 2px -1px rgba(0, 0, 0, 0.35);
   --shadow-card-hover: 0 4px 12px 0 rgba(91, 143, 212, 0.2);
-  --shadow-pixel: 3px 3px 0 0 #e6edf3;
+  --shadow-pixel: 3px 3px 0 0 #dce1ea;
 }
 
 /* ─── Custom utilities ───────────────────────── */

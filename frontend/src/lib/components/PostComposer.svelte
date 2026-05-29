@@ -101,6 +101,16 @@
     text = "";
     clearImage({ revoke: false });
     isPublic = true;
+
+    await Swal.fire({
+      icon: "success",
+      title: "Posted!",
+      text: "Your photo has been shared successfully.",
+      confirmButtonText: "Nice!",
+      timer: 3000,
+      timerProgressBar: true,
+    });
+
     onPosted({
       ...data,
       title: savedTitle,
@@ -116,6 +126,10 @@
     }
   }
 </script>
+
+<svelte:head>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</svelte:head>
 
 <div
   class="w-full bg-surface border-2 border-ink rounded-[2px] p-3 shadow-[4px_4px_0_0_#1E293B]"
