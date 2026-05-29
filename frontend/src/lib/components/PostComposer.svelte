@@ -54,8 +54,8 @@
     fileInput?.click();
   }
 
-  function removeImage() {
-    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  function clearImage({ revoke = true } = {}) {
+    if (revoke && imagePreview) URL.revokeObjectURL(imagePreview);
     imageFile = null;
     imagePreview = "";
     if (fileInput) fileInput.value = "";
@@ -97,9 +97,9 @@
     postedTodayLocked = true;
     const savedTitle = check.title;
     const savedPublic = isPublic;
-    const savedPreview = imagePreview; // ← i-save bago i-revoke
+    const savedPreview = imagePreview;
     text = "";
-    removeImage();
+    clearImage({ revoke: false });
     isPublic = true;
     onPosted({
       ...data,
@@ -165,7 +165,7 @@
           <button
             type="button"
             class="absolute -top-2 -right-2 w-5 h-5 bg-accent text-white text-xs border border-ink rounded-full"
-            onclick={removeImage}
+            onclick={clearImage}
             disabled={submitting}
             aria-label="Remove image"
           >

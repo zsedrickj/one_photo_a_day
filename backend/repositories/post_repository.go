@@ -108,6 +108,53 @@ func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
 	return rowsToPosts(rows), err
 }
 
+func (r *PostRepository) GetByID(postID int, viewerID int) (*models.Post, error) {
+	var rows []postRow
+	err := r.db.Raw(`
+		SELECT
+			p.id,
+			p.user_id,
+			p.image_url,
+			p.title,
+			p.is_public,
+			p.likes_count,
+			p.dislikes_count,
+			p.created_at,
+			p.updated_at,
+			u.username AS author_username,
+			u.avatar_url AS author_avatar,
+			CASE
+				WHEN r.is_like = true  THEN 'like'
+				WHEN r.is_like = false THEN 'dislike'
+				ELSE NULL
+			END AS my_reaction
+		FROM posts p
+		JOIN users u ON u.id = p.user_id
+		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
+		WHERE p.id = ?
+			AND p.deleted_at IS NULL
+			AND (
+				p.is_public = true
+				OR p.user_id = ?
+				OR EXISTS (
+					SELECT 1
+					FROM follows f
+					WHERE f.follower_id = ? AND f.following_id = p.user_id
+				)
+			)
+		LIMIT 1
+	`, viewerID, postID, viewerID, viewerID).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	posts := rowsToPosts(rows)
+	return &posts[0], nil
+}
+
 func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit int, viewerID int) ([]models.Post, error) {
 	var rows []postRow
 	query := `
@@ -146,9 +193,9 @@ func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit 
 	return rowsToPosts(rows), err
 }
 
-func (r *PostRepository) GetTopByUser(userID int, limit int, viewerID int) ([]models.Post, error) {
+func (r *PostRepository) GetTopByUser(userID int, includePrivate bool, limit int, viewerID int) ([]models.Post, error) {
 	var rows []postRow
-	err := r.db.Raw(`
+	query := `
 		SELECT
 			p.id,
 			p.user_id,
@@ -169,10 +216,21 @@ func (r *PostRepository) GetTopByUser(userID int, limit int, viewerID int) ([]mo
 		FROM posts p
 		JOIN users u ON u.id = p.user_id
 		LEFT JOIN reactions r ON r.post_id = p.id AND r.user_id = ?
-		WHERE p.user_id = ? AND p.is_public = true AND p.deleted_at IS NULL
+		WHERE p.user_id = ? AND p.deleted_at IS NULL`
+
+	args := []interface{}{viewerID, userID}
+
+	if !includePrivate {
+		query += ` AND p.is_public = true`
+	}
+
+	query += `
 		ORDER BY p.likes_count DESC
 		LIMIT ?
-	`, viewerID, userID, limit).Scan(&rows).Error
+	`
+	args = append(args, limit)
+
+	err := r.db.Raw(query, args...).Scan(&rows).Error
 	return rowsToPosts(rows), err
 }
 

@@ -148,7 +148,7 @@
 
             {#if !post.is_public}
               <span
-                class="absolute top-2 left-2 bg-ink text-white font-mono text-[9px] uppercase tracking-widest px-1.5 py-0.5 rounded-[2px]"
+                class="absolute top-2 left-2 bg-ink text-black font-mono text-[9px] uppercase tracking-widest px-1.5 py-0.5 rounded-[2px]"
               >
                 private
               </span>

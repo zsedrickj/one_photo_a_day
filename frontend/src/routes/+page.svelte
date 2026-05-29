@@ -5,7 +5,7 @@
   import PostComposer from "$lib/components/PostComposer.svelte";
   import AuthModal from "$lib/components/AuthModal.svelte";
   import { isLoggedIn, currentUser } from "$lib/stores/auth.js";
-  import { getFeed } from "$lib/api/client.js";
+  import { getFeed, getPost } from "$lib/api/client.js";
   import { userPostedToday } from "$lib/utils/date.js";
   import { seedReaction } from "$lib/stores/interaction.js";
   import { token } from "$lib/stores/auth.js";
@@ -52,18 +52,29 @@
     }
   }
 
-  function pollUntilImageReady(postId, intervalMs = 4000, maxAttempts = 15) {
+  function pollUntilImageReady(postId, intervalMs = 1000, maxAttempts = 60) {
     let attempts = 0;
     const timer = setInterval(async () => {
       attempts++;
 
-      const { data } = await getFeed(get(token));
+      const { data } = await getPost(postId, get(token));
       if (!data) return;
 
-      const found = data.find((p) => p.id === postId);
+      posts = posts.map((post) => {
+        if (post.id !== postId) return post;
 
-      if (found?.image_url) {
-        posts = data;
+        if (data.image_url && post.image_url?.startsWith("blob:")) {
+          URL.revokeObjectURL(post.image_url);
+        }
+
+        return {
+          ...post,
+          ...data,
+          image_url: data.image_url || post.image_url,
+        };
+      });
+
+      if (data.image_url) {
         clearInterval(timer);
       }
 
@@ -78,7 +89,7 @@
 
     const placeholder = {
       id: postId,
-      image_url: null,
+      image_url: newPost.image_url ?? null,
       title: newPost.title ?? "",
       author_username: $currentUser?.username,
       author_avatar: $currentUser?.avatar_url,

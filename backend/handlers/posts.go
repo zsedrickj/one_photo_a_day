@@ -115,3 +115,26 @@ func GetFeed(deps *Dependencies) gin.HandlerFunc {
 		c.JSON(http.StatusOK, posts)
 	}
 }
+
+func GetPost(deps *Dependencies) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID := c.GetInt("user_id")
+		postID, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid post id"})
+			return
+		}
+
+		post, err := deps.Post.GetPost(postID, userID)
+		if err != nil {
+			if err == services.ErrNotFound {
+				c.JSON(http.StatusNotFound, gin.H{"error": "post not found"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, post)
+	}
+}

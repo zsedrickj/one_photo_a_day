@@ -65,9 +65,10 @@
 }
 
 /* ─── Smooth theme transition ────────────────── */
-*,
-*::before,
-*::after {
+/* Excluded img, video, svg para walang unintended background bleed sa dark mode */
+*:not(img):not(video):not(svg),
+*:not(img):not(video):not(svg)::before,
+*:not(img):not(video):not(svg)::after {
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,

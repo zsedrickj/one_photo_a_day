@@ -92,6 +92,17 @@ func (s *PostService) GetFeed(viewerID int) ([]models.Post, error) {
 	return s.posts.GetFeed(viewerID)
 }
 
+func (s *PostService) GetPost(postID int, viewerID int) (*models.Post, error) {
+	post, err := s.posts.GetByID(postID, viewerID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return post, nil
+}
+
 func (s *PostService) React(userID, postID int, isLike bool) error {
 	ownerID, err := s.posts.GetOwnerID(postID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {

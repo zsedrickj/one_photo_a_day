@@ -10,8 +10,8 @@ import (
 )
 
 type UserService struct {
-	users  *repositories.UserRepository
-	posts  *repositories.PostRepository
+	users   *repositories.UserRepository
+	posts   *repositories.PostRepository
 	follows *repositories.FollowRepository
 }
 
@@ -45,13 +45,13 @@ func (s *UserService) GetProfile(username string, requesterID int) (*models.User
 		}
 	}
 
-	includePrivate := requesterID == user.ID
+	includePrivate := requesterID == user.ID || isFollowing
 	recentPosts, err := s.posts.GetRecentByUser(user.ID, includePrivate, 2, requesterID)
 	if err != nil {
 		return nil, err
 	}
 
-topPosts, err := s.posts.GetTopByUser(user.ID, 5, requesterID)
+	topPosts, err := s.posts.GetTopByUser(user.ID, includePrivate, 5, requesterID)
 	if err != nil {
 		return nil, err
 	}
