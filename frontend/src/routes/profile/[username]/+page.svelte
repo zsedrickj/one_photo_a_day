@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from "svelte";
   import { page } from "$app/stores";
   import Navbar from "$lib/components/Navbar.svelte";
   import ProfileHeader from "$lib/components/ProfileHeader.svelte";
@@ -7,20 +6,31 @@
   import AuthModal from "$lib/components/AuthModal.svelte";
   import SEO from "$lib/components/SEO.svelte";
   import { getProfile } from "$lib/api/client.js";
-  import { get } from "svelte/store";
   import { token } from "$lib/stores/auth.js";
 
   let profile = $state(null);
   let loading = $state(true);
   let error = $state("");
   let showAuthModal = $state(false);
+  let profileRequestId = 0;
 
-  onMount(async () => {
-    const username = $page.params.username;
-    const { data, error: err } = await getProfile(username, get(token));
+  async function loadProfile(username, authToken) {
+    const requestId = ++profileRequestId;
+    loading = true;
+    error = "";
+
+    const { data, error: err } = await getProfile(username, authToken);
+    if (requestId !== profileRequestId) return;
+
     if (err) error = err;
     else profile = data;
     loading = false;
+  }
+
+  $effect(() => {
+    const username = $page.params.username;
+    if (!username) return;
+    loadProfile(username, $token);
   });
 </script>
 

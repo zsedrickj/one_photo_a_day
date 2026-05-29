@@ -22,6 +22,7 @@ func Register(deps *Dependencies) gin.HandlerFunc {
 		username := strings.TrimSpace(c.PostForm("username"))
 		email := strings.TrimSpace(c.PostForm("email"))
 		password := c.PostForm("password")
+		timezone := services.NormalizeTimezone(strings.TrimSpace(c.PostForm("timezone")))
 
 		if username == "" || email == "" || password == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "username, email, and password are required"})
@@ -83,6 +84,7 @@ func Register(deps *Dependencies) gin.HandlerFunc {
 			Email:        email,
 			PasswordHash: string(hash),
 			AvatarURL:    avatarURL,
+			Timezone:     timezone,
 		})
 		if err != nil {
 			if err == services.ErrConflict {

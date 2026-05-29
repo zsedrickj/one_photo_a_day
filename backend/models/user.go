@@ -8,6 +8,7 @@ type User struct {
 	Email        string    `gorm:"uniqueIndex;size:250;not null" json:"email,omitempty"`
 	PasswordHash string    `gorm:"column:password_hash;not null" json:"-"`
 	AvatarURL    string    `gorm:"column:avatar_url" json:"avatar_url"`
+	Timezone     string    `gorm:"column:timezone;not null;default:Asia/Manila" json:"timezone"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }

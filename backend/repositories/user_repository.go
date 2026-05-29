@@ -41,7 +41,7 @@ func (r *UserRepository) FindByUsername(username string) (*models.User, error) {
 
 func (r *UserRepository) FindByID(id int) (*models.User, error) {
 	var user models.User
-	err := r.db.Select("id", "username", "avatar_url", "created_at").First(&user, id).Error
+	err := r.db.Select("id", "username", "avatar_url", "timezone", "created_at").First(&user, id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, gorm.ErrRecordNotFound
 	}

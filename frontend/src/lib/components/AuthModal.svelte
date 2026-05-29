@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from "svelte";
   import { login } from "$lib/stores/auth.js";
   import { loginUser, registerUser } from "$lib/api/client.js";
   import {
@@ -9,6 +10,25 @@
   import SEO from "$lib/components/SEO.svelte";
 
   const { open = false, onClose = () => {} } = $props();
+
+  const TIMEZONE_OPTIONS = [
+    { value: "Asia/Manila", label: "Philippines (PHT, UTC+8)" },
+    { value: "Asia/Tokyo", label: "Japan (JST, UTC+9)" },
+    { value: "Asia/Singapore", label: "Singapore (UTC+8)" },
+    { value: "Asia/Hong_Kong", label: "Hong Kong (UTC+8)" },
+    { value: "Asia/Seoul", label: "South Korea (KST, UTC+9)" },
+    { value: "Asia/Jakarta", label: "Indonesia, Jakarta (WIB, UTC+7)" },
+    { value: "Asia/Bangkok", label: "Thailand (ICT, UTC+7)" },
+    { value: "Asia/Dubai", label: "Dubai (GST, UTC+4)" },
+    { value: "Europe/London", label: "United Kingdom (London)" },
+    { value: "Europe/Paris", label: "Central Europe (Paris)" },
+    { value: "America/New_York", label: "US Eastern (New York)" },
+    { value: "America/Chicago", label: "US Central (Chicago)" },
+    { value: "America/Denver", label: "US Mountain (Denver)" },
+    { value: "America/Los_Angeles", label: "US Pacific (Los Angeles)" },
+    { value: "Pacific/Honolulu", label: "Hawaii (Honolulu)" },
+    { value: "Australia/Sydney", label: "Australia Eastern (Sydney)" },
+  ];
 
   let tab = $state("login");
   let loading = $state(false);
@@ -23,6 +43,24 @@
   let regPassword = $state("");
   let regAvatar = $state(null);
   let avatarPreview = $state("");
+  let regTimezone = $state("Asia/Manila");
+
+  onMount(() => {
+    const detected =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Manila";
+    if (TIMEZONE_OPTIONS.some((tz) => tz.value === detected)) {
+      regTimezone = detected;
+    }
+  });
+
+  function resetRegisterForm() {
+    regUsername = "";
+    regEmail = "";
+    regPassword = "";
+    regAvatar = null;
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    avatarPreview = "";
+  }
 
   function switchTab(t) {
     tab = t;
@@ -97,6 +135,7 @@
     form.append("username", check.username);
     form.append("email", check.email);
     form.append("password", check.password);
+    form.append("timezone", regTimezone);
     if (regAvatar) form.append("avatar", regAvatar);
 
     const { error } = await registerUser(form);
@@ -116,12 +155,14 @@
       check.password,
     );
     if (!loginErr) {
+      resetRegisterForm();
       login(loginData.token, loginData.user);
       onClose();
     } else {
       successMsg = "Account created! Please sign in.";
       switchTab("login");
       loginEmail = check.email;
+      resetRegisterForm();
     }
 
     loading = false;
@@ -355,6 +396,28 @@
               />
               <p class="font-mono text-[10px] text-ink-muted">
                 At least {LIMITS.passwordMin} characters.
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label
+                class="font-mono text-[10px] uppercase tracking-widest text-ink-muted"
+                for="reg-timezone"
+              >
+                Daily reset timezone <span class="text-accent">*</span>
+              </label>
+              <select
+                id="reg-timezone"
+                required
+                class="w-full font-mono text-sm text-ink bg-background border-2 border-ink-faint focus:border-primary rounded-[2px] px-3 py-2 outline-none transition-colors"
+                bind:value={regTimezone}
+              >
+                {#each TIMEZONE_OPTIONS as timezone (timezone.value)}
+                  <option value={timezone.value}>{timezone.label}</option>
+                {/each}
+              </select>
+              <p class="font-mono text-[10px] text-ink-muted">
+                This controls when your one-photo-a-day limit resets.
               </p>
             </div>
 

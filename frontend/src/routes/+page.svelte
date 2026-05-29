@@ -25,7 +25,9 @@
   ];
 
   const postedToday = $derived(
-    $currentUser ? userPostedToday(posts, $currentUser.id) : false,
+    $currentUser
+      ? userPostedToday(posts, $currentUser.id, $currentUser.timezone)
+      : false,
   );
 
   const filteredPosts = $derived(() => {
@@ -39,6 +41,21 @@
     }
     return posts;
   });
+
+  const displayTimezone = $derived($currentUser?.timezone || "Asia/Manila");
+
+  function formatToday(timezone) {
+    try {
+      return new Intl.DateTimeFormat("en-PH", {
+        timeZone: timezone,
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      }).format(new Date());
+    } catch {
+      return formatToday("Asia/Manila");
+    }
+  }
 
   async function loadFeed() {
     const { data, error: err } = await getFeed(get(token));
@@ -83,6 +100,7 @@
       title: newPost.title ?? "",
       author_username: $currentUser?.username,
       author_avatar: $currentUser?.avatar_url,
+      author_timezone: $currentUser?.timezone,
       user_id: $currentUser?.id,
       likes_count: 0,
       dislikes_count: 0,
@@ -118,11 +136,7 @@
       Today's stream<span class="text-primary">.</span>
     </h2>
     <p class="mt-1 font-mono text-sm text-ink-muted">
-      {new Intl.DateTimeFormat("en-PH", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      }).format(new Date())}
+      {formatToday(displayTimezone)}
     </p>
   </div>
 

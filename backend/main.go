@@ -10,45 +10,45 @@ import (
 	"backend/database"
 	"backend/handlers"
 	"backend/repositories"
-	"backend/routes" 
+	"backend/routes"
 	"backend/services"
 	"backend/workers"
 )
 
 func main() {
-    cfg := config.Load()
+	cfg := config.Load()
 
-    if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
-        log.Fatalf("Cannot create upload dir: %v", err)
-    }
-    if err := os.MkdirAll(cfg.ProcessedDir(), 0755); err != nil {
-        log.Fatalf("Cannot create processed upload dir: %v", err)
-    }
+	if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
+		log.Fatalf("Cannot create upload dir: %v", err)
+	}
+	if err := os.MkdirAll(cfg.ProcessedDir(), 0755); err != nil {
+		log.Fatalf("Cannot create processed upload dir: %v", err)
+	}
 
-    database.Connect(cfg)
-    db := database.DB
+	database.Connect(cfg)
+	db := database.DB
 
-    userRepo   := repositories.NewUserRepository(db)
-    postRepo   := repositories.NewPostRepository(db)
-    followRepo := repositories.NewFollowRepository(db)
+	userRepo := repositories.NewUserRepository(db)
+	postRepo := repositories.NewPostRepository(db)
+	followRepo := repositories.NewFollowRepository(db)
 
-    authSvc := services.NewAuthService(userRepo, followRepo, cfg)
-    postSvc := services.NewPostService(postRepo, followRepo, workers.ImageQueue, cfg)
-    userSvc := services.NewUserService(userRepo, postRepo, followRepo)
+	authSvc := services.NewAuthService(userRepo, followRepo, cfg)
+	postSvc := services.NewPostService(postRepo, followRepo, userRepo, workers.ImageQueue, cfg)
+	userSvc := services.NewUserService(userRepo, postRepo, followRepo)
 
-    deps := &handlers.Dependencies{
-        Auth: authSvc,
-        Post: postSvc,
-        User: userSvc,
-        Cfg:  cfg,
-    }
+	deps := &handlers.Dependencies{
+		Auth: authSvc,
+		Post: postSvc,
+		User: userSvc,
+		Cfg:  cfg,
+	}
 
-    workers.StartCleanupWorker(postSvc)
-    workers.StartImageWorker(cfg, postSvc)
+	workers.StartCleanupWorker(postSvc)
+	workers.StartImageWorker(cfg, postSvc)
 
-    r := gin.Default()
-    routes.Setup(r, deps, cfg)   
+	r := gin.Default()
+	routes.Setup(r, deps, cfg)
 
-    log.Printf("Backend running on :%s", cfg.Port)
-    r.Run(":" + cfg.Port)
+	log.Printf("Backend running on :%s", cfg.Port)
+	r.Run(":" + cfg.Port)
 }

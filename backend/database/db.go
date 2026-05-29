@@ -31,5 +31,8 @@ func Connect(cfg *config.Config) {
 	sqlDB.SetMaxIdleConns(5)
 
 	DB = db
+	if err := db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone TEXT NOT NULL DEFAULT 'Asia/Manila'").Error; err != nil {
+		log.Fatalf("Failed to ensure users.timezone column: %v", err)
+	}
 	log.Println("Database connected successfully (GORM).")
 }

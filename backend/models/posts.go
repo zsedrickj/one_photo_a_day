@@ -22,6 +22,7 @@ type Post struct {
 	MyReaction     *string `gorm:"-" json:"my_reaction"`
 	AuthorUsername string  `gorm:"-" json:"author_username,omitempty"`
 	AuthorAvatar   string  `gorm:"-" json:"author_avatar,omitempty"`
+	AuthorTimezone string  `gorm:"-" json:"author_timezone,omitempty"`
 }
 
 func (Post) TableName() string { return "posts" }

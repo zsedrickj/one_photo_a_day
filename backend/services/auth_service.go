@@ -18,9 +18,9 @@ import (
 )
 
 type AuthService struct {
-	users *repositories.UserRepository
+	users   *repositories.UserRepository
 	follows *repositories.FollowRepository
-	cfg   *config.Config
+	cfg     *config.Config
 }
 
 func NewAuthService(users *repositories.UserRepository, follows *repositories.FollowRepository, cfg *config.Config) *AuthService {
@@ -32,6 +32,7 @@ type RegisterInput struct {
 	Email          string
 	PasswordHash   string
 	AvatarURL      string
+	Timezone       string
 	AvatarFilePath string // temp path to process; empty if no avatar
 }
 
@@ -67,6 +68,7 @@ func (s *AuthService) Register(in RegisterInput) (*models.User, error) {
 		Email:        in.Email,
 		PasswordHash: in.PasswordHash,
 		AvatarURL:    in.AvatarURL,
+		Timezone:     NormalizeTimezone(in.Timezone),
 	}
 
 	if err := s.users.Create(user); err != nil {

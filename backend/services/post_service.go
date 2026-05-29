@@ -15,6 +15,7 @@ import (
 type PostService struct {
 	posts      *repositories.PostRepository
 	follows    *repositories.FollowRepository
+	users      *repositories.UserRepository
 	imageQueue chan<- jobs.ImageJob
 	cfg        *config.Config
 }
@@ -22,12 +23,14 @@ type PostService struct {
 func NewPostService(
 	posts *repositories.PostRepository,
 	follows *repositories.FollowRepository,
+	users *repositories.UserRepository,
 	imageQueue chan<- jobs.ImageJob,
 	cfg *config.Config,
 ) *PostService {
 	return &PostService{
 		posts:      posts,
 		follows:    follows,
+		users:      users,
 		imageQueue: imageQueue,
 		cfg:        cfg,
 	}
@@ -47,7 +50,12 @@ type CreatePostResult struct {
 }
 
 func (s *PostService) CreatePost(in CreatePostInput) (*CreatePostResult, error) {
-	loc, _ := time.LoadLocation("Asia/Manila")
+	user, err := s.users.FindByID(in.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	loc := LocationForTimezone(user.Timezone)
 	now := time.Now().In(loc)
 	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	endOfDay := startOfDay.Add(24 * time.Hour)

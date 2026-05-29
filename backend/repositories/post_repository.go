@@ -16,6 +16,7 @@ type postRow struct {
 	models.Post
 	AuthorUsername string  `gorm:"column:author_username"`
 	AuthorAvatar   string  `gorm:"column:author_avatar"`
+	AuthorTimezone string  `gorm:"column:author_timezone"`
 	MyReaction     *string `gorm:"column:my_reaction"`
 }
 
@@ -25,6 +26,7 @@ func rowsToPosts(rows []postRow) []models.Post {
 		posts[i] = r.Post
 		posts[i].AuthorUsername = r.AuthorUsername
 		posts[i].AuthorAvatar = r.AuthorAvatar
+		posts[i].AuthorTimezone = r.AuthorTimezone
 		posts[i].MyReaction = r.MyReaction
 	}
 	return posts
@@ -93,6 +95,7 @@ func (r *PostRepository) GetFeed(viewerID int) ([]models.Post, error) {
 			p.updated_at,
 			u.username AS author_username,
 			u.avatar_url AS author_avatar,
+			u.timezone AS author_timezone,
 			CASE
 				WHEN r.is_like = true  THEN 'like'
 				WHEN r.is_like = false THEN 'dislike'
@@ -123,6 +126,7 @@ func (r *PostRepository) GetByID(postID int, viewerID int) (*models.Post, error)
 			p.updated_at,
 			u.username AS author_username,
 			u.avatar_url AS author_avatar,
+			u.timezone AS author_timezone,
 			CASE
 				WHEN r.is_like = true  THEN 'like'
 				WHEN r.is_like = false THEN 'dislike'
@@ -170,6 +174,7 @@ func (r *PostRepository) GetRecentByUser(userID int, includePrivate bool, limit 
 			p.updated_at,
 			u.username AS author_username,
 			u.avatar_url AS author_avatar,
+			u.timezone AS author_timezone,
 			CASE
 				WHEN r.is_like = true  THEN 'like'
 				WHEN r.is_like = false THEN 'dislike'
@@ -208,6 +213,7 @@ func (r *PostRepository) GetTopByUser(userID int, includePrivate bool, limit int
 			p.updated_at,
 			u.username AS author_username,
 			u.avatar_url AS author_avatar,
+			u.timezone AS author_timezone,
 			CASE
 				WHEN r.is_like = true  THEN 'like'
 				WHEN r.is_like = false THEN 'dislike'

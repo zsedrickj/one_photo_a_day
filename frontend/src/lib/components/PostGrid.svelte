@@ -78,13 +78,18 @@
       : "grid grid-cols-1 md:grid-cols-2 gap-4",
   );
 
-  function formatDate(iso) {
+  function formatDate(iso, timezone = "Asia/Manila") {
     if (!iso) return "";
-    return new Intl.DateTimeFormat("en-PH", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(new Date(iso));
+    try {
+      return new Intl.DateTimeFormat("en-PH", {
+        timeZone: timezone || "Asia/Manila",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date(iso));
+    } catch {
+      return formatDate(iso, "Asia/Manila");
+    }
   }
 </script>
 
@@ -179,7 +184,7 @@
 
               <div class="flex items-center justify-between mt-auto pt-1">
                 <span class="font-mono text-[10px] text-ink-muted"
-                  >{formatDate(post.created_at)}</span
+                  >{formatDate(post.created_at, post.author_timezone)}</span
                 >
 
                 {#if !isOwnPost}
