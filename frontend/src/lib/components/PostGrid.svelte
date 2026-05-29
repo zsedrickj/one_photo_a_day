@@ -254,7 +254,7 @@
               class="absolute inset-0 bg-ink/70 flex flex-col items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
             >
               <span
-                class="font-mono text-white text-xs flex items-center gap-1"
+                class="font-mono text-white text-xs flex items-center gap-1 dark:text-black"
               >
                 <svg class="w-3 h-3" viewBox="0 0 14 14" fill="currentColor">
                   <path
@@ -265,7 +265,7 @@
               </span>
               {#if post.title}
                 <span
-                  class="font-sans text-white text-[10px] text-center px-2 line-clamp-2 leading-tight"
+                  class="font-sans text-white text-[10px] text-center px-2 line-clamp-2 leading-tight dark:text-black"
                   >{post.title}</span
                 >
               {/if}
